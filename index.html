@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" translate="no">
 <head>
 <meta charset="UTF-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101318">
 <title>LIFE OS</title>
@@ -35,7 +36,7 @@ button:disabled{opacity:.5}
 .auth{max-width:420px;margin:35px auto}
 #status{font-size:11px;color:#55d6a0}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:space-around;background:#171d27;border-top:1px solid var(--border);padding:9px 0 calc(9px + env(safe-area-inset-bottom))}
-nav button{background:transparent;color:var(--muted);font-size:11px;padding:6px;min-width:60px}
+nav button{background:transparent;color:var(--muted);font-size:11px;padding:6px;min-width:55px}
 nav button span{display:block;font-size:21px;margin-bottom:3px}
 nav button.active{color:var(--accent)}
 .progress{height:8px;background:#303847;border-radius:10px;overflow:hidden;margin:12px 0}
@@ -182,7 +183,9 @@ $("loginForm").onsubmit=e=>{
 e.preventDefault();
 login(false);
 };
+
 $("signup").onclick=()=>login(true);
+
 $("logout").onclick=async()=>{
 if(!busy){
 const {error}=await db.auth.signOut();
@@ -254,7 +257,11 @@ return h.done&&h.date?[h.date]:[];
 function habitStats(date){
 const habits=list("habits").filter(h=>!h.date||h.date<=date);
 const done=habits.filter(h=>habitDays(h).includes(date)).length;
-return {done,total:habits.length,pct:habits.length?Math.round(done/habits.length*100):0};
+return {
+done,
+total:habits.length,
+pct:habits.length?Math.round(done/habits.length*100):0
+};
 }
 
 function metric(title,value,color,sub){
@@ -279,9 +286,11 @@ function heatmap(){
 const c=el("div",undefined,"card");
 c.append(el("h2","Minha consistência"));
 c.append(el("p","Últimas 26 semanas","muted"));
+
 const scroll=el("div",undefined,"scroll");
 const map=el("div",undefined,"heatmap");
 const colors=["#303847","#204b38","#327354","#42996b","#55d6a0"];
+
 for(let i=181;i>=0;i--){
 const date=offsetDate(-i);
 const s=habitStats(date);
@@ -290,9 +299,15 @@ cell.style.background=colors[Math.ceil(s.pct/25)];
 cell.title=date+" — "+s.done+"/"+s.total;
 map.append(cell);
 }
+
 scroll.append(map);
 c.append(scroll);
 c.append(el("small","Cinza: sem conclusão • Verde: hábitos realizados"));
+
+requestAnimationFrame(()=>{
+scroll.scrollLeft=scroll.scrollWidth;
+});
+
 return c;
 }
 
@@ -310,31 +325,43 @@ return g;
 
 function home(){
 const c=$("content");
+
 c.append(el("h1","Olá, Caproni!"));
 c.append(el("p",new Date().toLocaleDateString("pt-BR",{dateStyle:"full"}),"muted"));
 
 const h=habitStats(dateKey());
 const goals=list("goals");
+
 const finance=list("finance").filter(r=>r.date?.slice(0,7)===dateKey().slice(0,7));
+
 const balance=finance.reduce((s,r)=>s+(r.category==="Receita"?1:-1)*Number(r.value||0),0);
+
 const km=list("running").filter(r=>r.category!=="Inscrição"&&r.date?.slice(0,7)===dateKey().slice(0,7)).reduce((s,r)=>s+Number(r.value||0),0);
 
 const g=el("div",undefined,"grid");
+
 g.append(
 metric("Hábitos de hoje",h.done+"/"+h.total,"#55d6a0",h.pct+"% concluído"),
 metric("Saldo mensal",money(balance),"#f4ce70"),
 metric("Corridas no mês",km.toLocaleString("pt-BR")+" km","#55cfcf"),
 metric("Metas concluídas",goals.filter(r=>r.done).length+"/"+goals.length,"#b59afa")
 );
+
 c.append(g,heatmap());
 
 const tasks=el("div",undefined,"card");
 tasks.append(el("h2","Próximas pendências"));
+
 const pending=list("agenda").filter(r=>!r.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
-if(!pending.length)tasks.append(el("p","Nenhuma pendência cadastrada.","muted"));
+
+if(!pending.length){
+tasks.append(el("p","Nenhuma pendência cadastrada.","muted"));
+}
+
 for(const r of pending){
 tasks.append(el("p",r.date.split("-").reverse().join("/")+" • "+r.title));
 }
+
 c.append(tasks,el("h2","Acesso rápido"));
 c.append(moduleGrid(modules.slice(0,6)));
 c.append(btn("Ver todos os módulos",()=>go("modules"),"secondary"));
@@ -342,49 +369,80 @@ c.append(btn("Ver todos os módulos",()=>go("modules"),"secondary"));
 
 function habits(){
 const c=$("content");
+
 c.append(el("h1","Rotina e hábitos"));
 c.append(el("p","Pequenas ações, grandes resultados.","muted"));
+
 const today=dateKey();
 const s=habitStats(today);
 const card=el("div",undefined,"card");
+
 card.append(el("h2","Hábitos de hoje"));
+
 const row=el("div",undefined,"row");
-row.append(el("strong",s.done+"/"+s.total+" concluídos"),el("strong",s.pct+"%"));
+
+row.append(
+el("strong",s.done+"/"+s.total+" concluídos"),
+el("strong",s.pct+"%")
+);
+
 card.append(row,progress(s.pct));
 
-for(const h of list("habits")){
+for(const h of list("habits").filter(h=>!h.date||h.date<=today)){
 const line=el("div",undefined,"habit");
 const check=el("input");
+
 check.type="checkbox";
 check.checked=habitDays(h).includes(today);
 check.setAttribute("aria-label",h.title);
+
 check.onchange=async()=>{
 const days=new Set(habitDays(h));
 if(check.checked)days.add(today);
 else days.delete(today);
-const next=list("habits").map(x=>x.id===h.id?{...x,days:[...days],done:days.has(today)}:x);
-if(await save("habits",next))render();
-else check.checked=!check.checked;
+
+const next=list("habits").map(x=>x.id===h.id?{
+...x,
+days:[...days],
+done:days.has(today)
+}:x);
+
+check.disabled=true;
+
+if(await save("habits",next)){
+render();
+}else{
+check.checked=!check.checked;
+check.disabled=false;
+}
 };
+
 line.append(check,el("strong",h.title));
+
 line.append(btn("×",async()=>{
 if(confirm("Excluir hábito e seu histórico?")){
 if(await save("habits",list("habits").filter(x=>x.id!==h.id)))render();
 }
 },"danger"));
+
 card.append(line);
 }
 
 const form=el("form");
 const input=el("input");
+
 input.placeholder="Novo hábito diário";
 input.required=true;
+
 const submit=el("button","Adicionar hábito");
 submit.type="submit";
+
 form.append(input,submit);
+
 form.onsubmit=async e=>{
 e.preventDefault();
 if(!input.value.trim()||busy)return;
+
 const next=[...list("habits"),{
 id:crypto.randomUUID(),
 title:input.value.trim(),
@@ -394,23 +452,30 @@ done:false,
 days:[],
 notes:""
 }];
+
 if(await save("habits",next))render();
 };
+
 card.append(form);
 c.append(card);
 
 const weekly=el("div",undefined,"card");
 weekly.append(el("h2","Últimos 7 dias"));
+
 const week=el("div",undefined,"week");
+
 for(let i=6;i>=0;i--){
 const date=offsetDate(-i);
 const stat=habitStats(date);
 const d=el("div",undefined,"day");
+
 d.style.background=stat.pct===100?"#245a40":"#303847";
 d.append(el("small",date.slice(8)+"/"+date.slice(5,7)));
 d.append(el("div",stat.pct+"%"));
+
 week.append(d);
 }
+
 weekly.append(week);
 c.append(weekly,heatmap());
 }
@@ -418,32 +483,40 @@ c.append(weekly,heatmap());
 function openModule(key){
 const m=modules.find(x=>x[0]===key);
 if(!m)return;
+
 const c=$("content");
 c.append(el("h1",m[2]+" "+m[1]));
+
 const old=list(key).find(r=>r.id===editing);
 const card=el("div",undefined,"card");
-card.append(el("h2",old?"Editar registro":"Novo registro"));
-const form=el("form");
 
+card.append(el("h2",old?"Editar registro":"Novo registro"));
+
+const form=el("form");
 const title=el("input");
+
 title.placeholder="Título";
 title.required=true;
 title.value=old?.title||"";
 
 const category=el("select");
+
 for(const item of m[4]){
 const option=el("option",item);
 option.value=item;
 category.append(option);
 }
+
 if(old)category.value=old.category;
 
 const date=el("input");
+
 date.type="date";
 date.required=true;
 date.value=old?.date||dateKey();
 
 const value=el("input");
+
 value.type="number";
 value.min="0";
 value.step="0.01";
@@ -457,28 +530,37 @@ house:"Valor em R$",
 travel:"Valor em R$",
 college:"Nota"
 };
+
 value.placeholder=labels[key]||"Valor";
 value.value=old?.value??"";
 
 const notes=el("textarea");
+
 notes.placeholder="Observações";
 notes.rows=3;
 notes.value=old?.notes||"";
 
 const submit=el("button",old?"Salvar alterações":"Adicionar registro");
+
 submit.type="submit";
+
 form.append(title,category,el("label","Data"),date);
+
 if(labels[key])form.append(value);
+
 form.append(notes,submit);
 
-if(old)form.append(btn("Cancelar",()=>{
+if(old){
+form.append(btn("Cancelar",()=>{
 editing=null;
 render();
 },"secondary"));
+}
 
 form.onsubmit=async e=>{
 e.preventDefault();
 if(busy||!title.value.trim())return;
+
 const record={
 ...old,
 id:old?.id||crypto.randomUUID(),
@@ -489,12 +571,19 @@ value:value.value===""?null:Number(value.value),
 notes:notes.value,
 done:old?.done||false
 };
-const next=old?list(key).map(r=>r.id===old.id?record:r):[...list(key),record];
+
+const next=old
+?list(key).map(r=>r.id===old.id?record:r)
+:[...list(key),record];
+
 submit.disabled=true;
+
 if(await save(key,next)){
 editing=null;
 render();
-}else submit.disabled=false;
+}else{
+submit.disabled=false;
+}
 };
 
 card.append(form);
@@ -502,50 +591,77 @@ c.append(card);
 
 const history=el("div",undefined,"card");
 history.append(el("h2","Meus registros"));
-if(!list(key).length)history.append(el("p","Nenhum registro cadastrado.","muted"));
+
+if(!list(key).length){
+history.append(el("p","Nenhum registro cadastrado.","muted"));
+}
 
 for(const r of [...list(key)].sort((a,b)=>b.date.localeCompare(a.date))){
 const entry=el("div",undefined,"entry");
+
 entry.append(el("strong",(r.done?"✓ ":"")+r.title));
+
 entry.append(el("p",r.category+" • "+r.date.split("-").reverse().join("/"),"muted"));
+
 if(r.value!==null&&r.value!==undefined){
-entry.append(el("p",["finance","car","house","travel"].includes(key)?money(r.value):String(r.value)));
+entry.append(el("p",
+["finance","car","house","travel"].includes(key)
+?money(r.value):String(r.value)
+));
 }
+
 if(r.notes)entry.append(el("p",r.notes));
+
 const actions=el("div",undefined,"actions");
+
 actions.append(
 btn(r.done?"Reabrir":"Concluir",async()=>{
 if(await save(key,list(key).map(x=>x.id===r.id?{...x,done:!x.done}:x)))render();
 },"secondary"),
+
 btn("Editar",()=>{
 if(busy)return;
 editing=r.id;
 render();
 window.scrollTo(0,0);
 },"secondary"),
+
 btn("Excluir",async()=>{
 if(confirm("Excluir este registro?")){
 if(await save(key,list(key).filter(x=>x.id!==r.id)))render();
 }
 },"danger")
 );
+
 entry.append(actions);
 history.append(entry);
 }
+
 c.append(history);
 }
 
 function render(){
 if(!ready)return;
+
 $("content").replaceChildren();
+
 document.querySelectorAll("nav button").forEach(b=>{
 b.classList.toggle("active",b.dataset.page===page);
 });
-if(page==="home")home();
-else if(page==="habits")habits();
-else if(page==="modules"){
-$("content").append(el("h1","Minha vida"),el("p","Todos os módulos","muted"),moduleGrid(modules));
-}else openModule(page);
+
+if(page==="home"){
+home();
+}else if(page==="habits"){
+habits();
+}else if(page==="modules"){
+$("content").append(
+el("h1","Minha vida"),
+el("p","Todos os módulos","muted"),
+moduleGrid(modules)
+);
+}else{
+openModule(page);
+}
 }
 
 async function start(){
@@ -556,6 +672,7 @@ render();
 }
 }catch(e){
 setStatus("Falha na conexão");
+
 $("content").replaceChildren(
 el("p",e.message),
 btn("Tentar novamente",start)
@@ -565,87 +682,46 @@ btn("Tentar novamente",start)
 
 db.auth.onAuthStateChange((event,session)=>{
 setTimeout(async()=>{
+
 user=session?.user||null;
+
 if(!user){
 owner=null;
 ready=false;
 records={};
 page="home";
+editing=null;
+
 $("auth").hidden=false;
 $("app").hidden=true;
 $("nav").hidden=true;
 $("logout").hidden=true;
 $("password").value="";
 $("content").replaceChildren();
+
 setStatus("");
 return;
 }
+
 if(owner===user.id)return;
+
 owner=user.id;
-$("auth").hidden=true;
-$("app").hidden=false;
-$("logout").hidden=false;
-$("content").replaceChildren(el("p","Carregando..."));
-await start();
-},0);
-});
-</script>
-</body>
-</html>ement("p",["finance","car","house","travel"].includes(key)?money(r.value):String(r.value)));
-}
-if(r.notes)entry.append(element("p",r.notes));
-
-entry.append(
-btn(r.done?"Reabrir":"Concluir",async()=>{
-if(await save(key,list(key).map(x=>x.id===r.id?{...x,done:!x.done}:x)))openModule(key);
-},"secondary"),
-btn("Editar",()=>{
-if(busy)return;
-editing=r.id;
-openModule(key);
-window.scrollTo(0,0);
-},"secondary"),
-btn("Excluir",async()=>{
-if(confirm("Excluir este registro?")){
-if(await save(key,list(key).filter(x=>x.id!==r.id)))openModule(key);
-}
-},"danger")
-);
-history.append(entry);
-}
-c.append(history);
-}
-
-db.auth.onAuthStateChange((event,session)=>{
-setTimeout(async()=>{
-user=session?.user||null;
-if(!user){
-owner=null;
+ready=false;
 records={};
-$("auth").hidden=false;
-$("app").hidden=true;
-$("logout").hidden=true;
-$("password").value="";
-$("status").textContent="";
-$("content").replaceChildren();
-return;
-}
-if(owner===user.id)return;
-owner=user.id;
+page="home";
+editing=null;
+
 $("auth").hidden=true;
 $("app").hidden=false;
 $("logout").hidden=false;
-try{
-await load();
-}catch(e){
-$("status").textContent="Falha na conexão";
+$("nav").hidden=true;
+
 $("content").replaceChildren(
-element("p",e.message),
-btn("Tentar novamente",async()=>{
-try{await load()}catch(err){alert(err.message)}
-})
+el("p","Carregando...")
 );
-}
+
+await start();
+
 },0);
 });
 </script>
