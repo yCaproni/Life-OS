@@ -18,12 +18,12 @@ main{max-width:1100px;margin:auto;padding:18px 14px 100px}
 h1{font-size:25px;margin:8px 0}
 h2{font-size:17px;margin:8px 0 15px}
 p{line-height:1.5}
-.card{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:15px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:15px;margin-bottom:12px;min-width:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .tile{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:14px 6px;min-height:100px;color:white;text-align:center;overflow-wrap:anywhere}
 .icon{font-size:25px;margin-bottom:8px}
-.metric{font-size:24px;font-weight:750;margin-top:9px}
+.metric{font-size:24px;font-weight:750;margin-top:9px;overflow-wrap:anywhere}
 input,select,textarea{width:100%;padding:12px;margin:6px 0 12px;background:#11161f;color:white;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:16px}
 button{border:0;border-radius:9px;padding:11px 14px;background:var(--accent);color:#171321;font-weight:650;cursor:pointer;font-family:inherit}
 button:disabled{opacity:.5}
@@ -33,6 +33,7 @@ button:disabled{opacity:.5}
 .entry{padding:13px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .entry:last-child{border-bottom:0}
 .entry p{margin:7px 0;white-space:pre-wrap}
+.entry .actions{margin-top:10px}
 .auth{max-width:420px;margin:35px auto}
 #status{font-size:11px;color:#55d6a0}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:space-around;background:#171d27;border-top:1px solid var(--border);padding:9px 0 calc(9px + env(safe-area-inset-bottom))}
@@ -49,8 +50,12 @@ nav button.active{color:var(--accent)}
 .scroll{overflow-x:auto;padding:5px 0}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
 .day{background:#303847;border-radius:8px;padding:9px 2px;font-size:12px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 label{font-size:13px;color:var(--muted)}
+form label{display:block}
+form button{margin:3px}
+input[type=file]{font-size:13px}
+input[type=checkbox]{accent-color:#55d6a0}
 [hidden]{display:none!important}
 @media(min-width:800px){
 .grid{grid-template-columns:repeat(4,1fr)}
@@ -76,8 +81,8 @@ main{padding:25px 25px 100px}
 <h1>Minha central de vida</h1>
 <p class="muted">Acesse seu espaço pessoal.</p>
 <form id="loginForm">
-<input id="email" type="email" placeholder="E-mail" required>
-<input id="password" type="password" placeholder="Senha" minlength="8" required>
+<input id="email" type="email" placeholder="E-mail" autocomplete="email" required>
+<input id="password" type="password" placeholder="Senha" autocomplete="current-password" minlength="8" required>
 <div class="actions">
 <button type="submit">Entrar</button>
 <button type="button" id="signup" class="secondary">Criar conta</button>
@@ -85,6 +90,7 @@ main{padding:25px 25px 100px}
 </form>
 <p id="message"></p>
 </section>
+
 <section id="app" hidden>
 <div id="content"></div>
 </section>
@@ -121,7 +127,14 @@ const modules=[
 ];
 
 const $=id=>document.getElementById(id);
-let user=null,records={},page="home",editing=null,busy=false,owner=null,ready=false;
+
+let user=null;
+let records={};
+let page="home";
+let editing=null;
+let busy=false;
+let owner=null;
+let ready=false;
 
 function el(tag,text,cls){
 const e=document.createElement(tag);
@@ -161,19 +174,27 @@ $("status").textContent=t;
 
 async function login(create){
 if(!$("loginForm").reportValidity())return;
+
 $("message").textContent="Aguarde...";
+
 try{
 const email=$("email").value.trim();
 const password=$("password").value;
+
 const result=create
 ?await db.auth.signUp({
 email,password,
-options:{emailRedirectTo:"https://ycaproni.github.io/Life-OS/"}
+options:{
+emailRedirectTo:"https://ycaproni.github.io/Life-OS/"
+}
 })
 :await db.auth.signInWithPassword({email,password});
+
 if(result.error)throw result.error;
+
 $("message").textContent=create&&!result.data.session
 ?"Confirme o cadastro pelo e-mail.":"";
+
 }catch(e){
 $("message").textContent=e.message;
 }
@@ -195,17 +216,26 @@ if(error)alert(error.message);
 
 async function load(){
 if(!user)return false;
+
 const id=user.id;
 ready=false;
+
 setStatus("Sincronizando...");
+
 const {data,error}=await db.from("life_os_data")
-.select("module,data").eq("user_id",id);
+.select("module,data")
+.eq("user_id",id);
+
 if(!user||user.id!==id)return false;
 if(error)throw error;
+
 records={};
+
 for(const row of data||[]){
-records[row.module]=Array.isArray(row.data?.items)?row.data.items:[];
+records[row.module]=Array.isArray(row.data?.items)
+?row.data.items:[];
 }
+
 ready=true;
 setStatus("Sincronizado");
 return true;
@@ -213,9 +243,12 @@ return true;
 
 async function save(key,items){
 if(busy||!user||!ready)return false;
+
 busy=true;
 const id=user.id;
+
 setStatus("Salvando...");
+
 try{
 const {error}=await db.from("life_os_data").upsert({
 user_id:id,
@@ -223,15 +256,20 @@ module:key,
 data:{items},
 updated_at:new Date().toISOString()
 },{onConflict:"user_id,module"});
+
 if(error)throw error;
 if(!user||user.id!==id)return false;
+
 records[key]=items;
+
 setStatus("Sincronizado");
 return true;
+
 }catch(e){
 setStatus("Não salvo");
 alert("Erro: "+e.message);
 return false;
+
 }finally{
 busy=false;
 }
@@ -239,8 +277,10 @@ busy=false;
 
 function go(p){
 if(busy||!ready)return;
+
 page=p;
 editing=null;
+
 render();
 window.scrollTo(0,0);
 }
@@ -255,54 +295,85 @@ return h.done&&h.date?[h.date]:[];
 }
 
 function habitStats(date){
-const habits=list("habits").filter(h=>!h.date||h.date<=date);
-const done=habits.filter(h=>habitDays(h).includes(date)).length;
+const habits=list("habits").filter(
+h=>!h.date||h.date<=date
+);
+
+const done=habits.filter(
+h=>habitDays(h).includes(date)
+).length;
+
 return {
 done,
 total:habits.length,
-pct:habits.length?Math.round(done/habits.length*100):0
+pct:habits.length
+?Math.round(done/habits.length*100):0
 };
 }
 
 function metric(title,value,color,sub){
 const c=el("div",undefined,"card");
+
 c.append(el("small",title));
+
 const v=el("div",value,"metric");
 v.style.color=color;
+
 c.append(v);
+
 if(sub)c.append(el("small",sub));
+
 return c;
 }
 
 function progress(pct){
 const p=el("div",undefined,"progress");
 const bar=el("div");
+
 bar.style.width=Math.max(0,Math.min(100,pct))+"%";
+
 p.append(bar);
+
 return p;
 }
 
 function heatmap(){
 const c=el("div",undefined,"card");
-c.append(el("h2","Minha consistência"));
-c.append(el("p","Últimas 26 semanas","muted"));
+
+c.append(
+el("h2","Minha consistência"),
+el("p","Últimas 26 semanas","muted")
+);
 
 const scroll=el("div",undefined,"scroll");
 const map=el("div",undefined,"heatmap");
-const colors=["#303847","#204b38","#327354","#42996b","#55d6a0"];
+
+const colors=[
+"#303847",
+"#204b38",
+"#327354",
+"#42996b",
+"#55d6a0"
+];
 
 for(let i=181;i>=0;i--){
 const date=offsetDate(-i);
 const s=habitStats(date);
+
 const cell=el("div",undefined,"heatcell");
+
 cell.style.background=colors[Math.ceil(s.pct/25)];
 cell.title=date+" — "+s.done+"/"+s.total;
+
 map.append(cell);
 }
 
 scroll.append(map);
-c.append(scroll);
-c.append(el("small","Cinza: sem conclusão • Verde: hábitos realizados"));
+
+c.append(
+scroll,
+el("small","Cinza: sem conclusão • Verde: hábitos realizados")
+);
 
 requestAnimationFrame(()=>{
 scroll.scrollLeft=scroll.scrollWidth;
@@ -313,68 +384,121 @@ return c;
 
 function moduleGrid(items){
 const g=el("div",undefined,"modules");
+
 for(const m of items){
 const b=btn("",()=>go(m[0]),"tile");
+
 b.style.borderTop="3px solid "+m[3];
-b.append(el("div",m[2],"icon"));
-b.append(el("div",m[1]));
+
+b.append(
+el("div",m[2],"icon"),
+el("div",m[1])
+);
+
 g.append(b);
 }
+
 return g;
 }
 
 function home(){
 const c=$("content");
 
-c.append(el("h1","Olá, Caproni!"));
-c.append(el("p",new Date().toLocaleDateString("pt-BR",{dateStyle:"full"}),"muted"));
+c.append(
+el("h1","Olá, Caproni!"),
+el("p",new Date().toLocaleDateString("pt-BR",{
+dateStyle:"full"
+}),"muted")
+);
 
 const h=habitStats(dateKey());
 const goals=list("goals");
 
-const finance=list("finance").filter(r=>r.date?.slice(0,7)===dateKey().slice(0,7));
+const finance=list("finance").filter(
+r=>r.date?.slice(0,7)===dateKey().slice(0,7)
+);
 
-const balance=finance.reduce((s,r)=>s+(r.category==="Receita"?1:-1)*Number(r.value||0),0);
+const balance=finance.reduce(
+(s,r)=>s+(r.category==="Receita"?1:-1)*Number(r.value||0),0
+);
 
-const km=list("running").filter(r=>r.category!=="Inscrição"&&r.date?.slice(0,7)===dateKey().slice(0,7)).reduce((s,r)=>s+Number(r.value||0),0);
+const km=list("running").filter(
+r=>r.category!=="Inscrição"&&
+r.date?.slice(0,7)===dateKey().slice(0,7)
+).reduce((s,r)=>s+Number(r.value||0),0);
 
 const g=el("div",undefined,"grid");
 
 g.append(
-metric("Hábitos de hoje",h.done+"/"+h.total,"#55d6a0",h.pct+"% concluído"),
-metric("Saldo mensal",money(balance),"#f4ce70"),
-metric("Corridas no mês",km.toLocaleString("pt-BR")+" km","#55cfcf"),
-metric("Metas concluídas",goals.filter(r=>r.done).length+"/"+goals.length,"#b59afa")
+metric(
+"Hábitos de hoje",
+h.done+"/"+h.total,
+"#55d6a0",
+h.pct+"% concluído"
+),
+
+metric(
+"Saldo mensal previsto",
+money(balance),
+"#f4ce70"
+),
+
+metric(
+"Corridas no mês",
+km.toLocaleString("pt-BR")+" km",
+"#55cfcf"
+),
+
+metric(
+"Metas concluídas",
+goals.filter(r=>r.done).length+"/"+goals.length,
+"#b59afa"
+)
 );
 
 c.append(g,heatmap());
 
 const tasks=el("div",undefined,"card");
+
 tasks.append(el("h2","Próximas pendências"));
 
-const pending=list("agenda").filter(r=>!r.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
+const pending=list("agenda")
+.filter(r=>!r.done)
+.sort((a,b)=>a.date.localeCompare(b.date))
+.slice(0,4);
 
 if(!pending.length){
-tasks.append(el("p","Nenhuma pendência cadastrada.","muted"));
+tasks.append(
+el("p","Nenhuma pendência cadastrada.","muted")
+);
 }
 
 for(const r of pending){
-tasks.append(el("p",r.date.split("-").reverse().join("/")+" • "+r.title));
+tasks.append(
+el("p",r.date.split("-").reverse().join("/")+" • "+r.title)
+);
 }
 
 c.append(tasks,el("h2","Acesso rápido"));
+
 c.append(moduleGrid(modules.slice(0,6)));
-c.append(btn("Ver todos os módulos",()=>go("modules"),"secondary"));
+
+c.append(
+btn("Ver todos os módulos",()=>go("modules"),"secondary")
+);
 }
 
 function habits(){
 const c=$("content");
 
-c.append(el("h1","Rotina e hábitos"));
-c.append(el("p","Pequenas ações, grandes resultados.","muted"));
+c.append(
+el("h1","Rotina e hábitos"),
+el("p","Pequenas ações, grandes resultados.","muted")
+);
 
 const today=dateKey();
 const s=habitStats(today);
+
 const card=el("div",undefined,"card");
 
 card.append(el("h2","Hábitos de hoje"));
@@ -388,8 +512,11 @@ el("strong",s.pct+"%")
 
 card.append(row,progress(s.pct));
 
-for(const h of list("habits").filter(h=>!h.date||h.date<=today)){
+for(const h of list("habits").filter(
+h=>!h.date||h.date<=today
+)){
 const line=el("div",undefined,"habit");
+
 const check=el("input");
 
 check.type="checkbox";
@@ -398,14 +525,17 @@ check.setAttribute("aria-label",h.title);
 
 check.onchange=async()=>{
 const days=new Set(habitDays(h));
+
 if(check.checked)days.add(today);
 else days.delete(today);
 
-const next=list("habits").map(x=>x.id===h.id?{
+const next=list("habits").map(x=>
+x.id===h.id?{
 ...x,
 days:[...days],
 done:days.has(today)
-}:x);
+}:x
+);
 
 check.disabled=true;
 
@@ -419,11 +549,16 @@ check.disabled=false;
 
 line.append(check,el("strong",h.title));
 
-line.append(btn("×",async()=>{
+line.append(
+btn("×",async()=>{
 if(confirm("Excluir hábito e seu histórico?")){
-if(await save("habits",list("habits").filter(x=>x.id!==h.id)))render();
+if(await save(
+"habits",
+list("habits").filter(x=>x.id!==h.id)
+))render();
 }
-},"danger"));
+},"danger")
+);
 
 card.append(line);
 }
@@ -441,6 +576,7 @@ form.append(input,submit);
 
 form.onsubmit=async e=>{
 e.preventDefault();
+
 if(!input.value.trim()||busy)return;
 
 const next=[...list("habits"),{
@@ -460,6 +596,7 @@ card.append(form);
 c.append(card);
 
 const weekly=el("div",undefined,"card");
+
 weekly.append(el("h2","Últimos 7 dias"));
 
 const week=el("div",undefined,"week");
@@ -467,32 +604,44 @@ const week=el("div",undefined,"week");
 for(let i=6;i>=0;i--){
 const date=offsetDate(-i);
 const stat=habitStats(date);
+
 const d=el("div",undefined,"day");
 
-d.style.background=stat.pct===100?"#245a40":"#303847";
-d.append(el("small",date.slice(8)+"/"+date.slice(5,7)));
-d.append(el("div",stat.pct+"%"));
+d.style.background=stat.pct===100
+?"#245a40":"#303847";
+
+d.append(
+el("small",date.slice(8)+"/"+date.slice(5,7)),
+el("div",stat.pct+"%")
+);
 
 week.append(d);
 }
 
 weekly.append(week);
+
 c.append(weekly,heatmap());
 }
 
 function openModule(key){
 const m=modules.find(x=>x[0]===key);
+
 if(!m)return;
 
 const c=$("content");
+
 c.append(el("h1",m[2]+" "+m[1]));
 
 const old=list(key).find(r=>r.id===editing);
+
 const card=el("div",undefined,"card");
 
-card.append(el("h2",old?"Editar registro":"Novo registro"));
+card.append(
+el("h2",old?"Editar registro":"Novo registro")
+);
 
 const form=el("form");
+
 const title=el("input");
 
 title.placeholder="Título";
@@ -540,25 +689,36 @@ notes.placeholder="Observações";
 notes.rows=3;
 notes.value=old?.notes||"";
 
-const submit=el("button",old?"Salvar alterações":"Adicionar registro");
+const submit=el(
+"button",
+old?"Salvar alterações":"Adicionar registro"
+);
 
 submit.type="submit";
 
-form.append(title,category,el("label","Data"),date);
+form.append(
+title,
+category,
+el("label","Data"),
+date
+);
 
 if(labels[key])form.append(value);
 
 form.append(notes,submit);
 
 if(old){
-form.append(btn("Cancelar",()=>{
+form.append(
+btn("Cancelar",()=>{
 editing=null;
 render();
-},"secondary"));
+},"secondary")
+);
 }
 
 form.onsubmit=async e=>{
 e.preventDefault();
+
 if(busy||!title.value.trim())return;
 
 const record={
@@ -590,24 +750,32 @@ card.append(form);
 c.append(card);
 
 const history=el("div",undefined,"card");
+
 history.append(el("h2","Meus registros"));
 
 if(!list(key).length){
-history.append(el("p","Nenhum registro cadastrado.","muted"));
+history.append(
+el("p","Nenhum registro cadastrado.","muted")
+);
 }
 
-for(const r of [...list(key)].sort((a,b)=>b.date.localeCompare(a.date))){
+for(const r of [...list(key)].sort(
+(a,b)=>b.date.localeCompare(a.date)
+)){
 const entry=el("div",undefined,"entry");
 
-entry.append(el("strong",(r.done?"✓ ":"")+r.title));
-
-entry.append(el("p",r.category+" • "+r.date.split("-").reverse().join("/"),"muted"));
+entry.append(
+el("strong",(r.done?"✓ ":"")+r.title),
+el("p",r.category+" • "+r.date.split("-").reverse().join("/"),"muted")
+);
 
 if(r.value!==null&&r.value!==undefined){
-entry.append(el("p",
+entry.append(
+el("p",
 ["finance","car","house","travel"].includes(key)
 ?money(r.value):String(r.value)
-));
+)
+);
 }
 
 if(r.notes)entry.append(el("p",r.notes));
@@ -616,11 +784,17 @@ const actions=el("div",undefined,"actions");
 
 actions.append(
 btn(r.done?"Reabrir":"Concluir",async()=>{
-if(await save(key,list(key).map(x=>x.id===r.id?{...x,done:!x.done}:x)))render();
+if(await save(
+key,
+list(key).map(x=>
+x.id===r.id?{...x,done:!x.done}:x
+)
+))render();
 },"secondary"),
 
 btn("Editar",()=>{
 if(busy)return;
+
 editing=r.id;
 render();
 window.scrollTo(0,0);
@@ -628,7 +802,10 @@ window.scrollTo(0,0);
 
 btn("Excluir",async()=>{
 if(confirm("Excluir este registro?")){
-if(await save(key,list(key).filter(x=>x.id!==r.id)))render();
+if(await save(
+key,
+list(key).filter(x=>x.id!==r.id)
+))render();
 }
 },"danger")
 );
@@ -650,17 +827,37 @@ b.classList.toggle("active",b.dataset.page===page);
 });
 
 if(page==="home"){
+
 home();
+
+}else if(page==="finance"){
+
+if(typeof financePage==="function"){
+financePage();
+}else{
+$("content").append(
+el("h1","Finanças pessoais"),
+el("p","Não foi possível carregar o módulo financeiro. Verifique se o arquivo finance.js está publicado."),
+btn("Tentar novamente",()=>location.reload(),"secondary")
+);
+}
+
 }else if(page==="habits"){
+
 habits();
+
 }else if(page==="modules"){
+
 $("content").append(
 el("h1","Minha vida"),
 el("p","Todos os módulos","muted"),
 moduleGrid(modules)
 );
+
 }else{
+
 openModule(page);
+
 }
 }
 
@@ -679,7 +876,11 @@ btn("Tentar novamente",start)
 );
 }
 }
+</script>
 
+<script src="./finance.js?v=1.2"></script>
+
+<script>
 db.auth.onAuthStateChange((event,session)=>{
 setTimeout(async()=>{
 
