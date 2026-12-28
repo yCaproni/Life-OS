@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIFE OS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101318;color:#fff;font-family:Arial,sans-serif;color-scheme:dark}
+header{padding:20px;background:#191e27;border-bottom:1px solid #303846}
+h1{color:#b59afa;margin:0;letter-spacing:2px}
+h2{font-size:22px}
+small,p{color:#aab2c0}
+main{max-width:1100px;margin:auto;padding:16px}
+.card{background:#1c222c;border:1px solid #303846;border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.tile{background:#1c222c;border:1px solid #303846;border-radius:14px;padding:18px;text-align:left;color:white;min-height:105px}
+.icon{font-size:28px;margin-bottom:12px}
+input,select,textarea{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #404958;border-radius:8px;background:#11161e;color:white;font-size:16px}
+button{border:0;border-radius:8px;padding:12px;background:#b59afa;color:#171321;font-weight:bold;cursor:pointer;margin:3px}
+.secondary{background:#303846;color:white}
+.danger{background:#542c38;color:#ff9aab}
+.auth{max-width:400px;margin:35px auto}
+.metric{font-size:25px;font-weight:bold;margin-top:10px}
+.entry{padding:14px 0;border-bottom:1px solid #303846;overflow-wrap:anywhere}
+#status{font-size:12px;color:#55d6a0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+<h1>LIFE OS</h1>
+<p>Organize. Evolua. Viva.</p>
+<span id="status"></span>
+<button id="logout" class="secondary" hidden>Sair</button>
+</header>
+
+<main>
+<section id="auth" class="auth card">
+<h2>Minha central de vida</h2>
+<p>Acesse seu espaço pessoal.</p>
+<form id="loginForm">
+<input id="email" type="email" placeholder="E-mail" required>
+<input id="password" type="password" placeholder="Senha" minlength="8" required>
+<button type="submit">Entrar</button>
+<button type="button" id="signup" class="secondary">Criar conta</button>
+</form>
+<p id="message"></p>
+</section>
+
+<section id="app" hidden>
+<button id="back" class="secondary" hidden>Voltar ao painel</button>
+<div id="content"></div>
+</section>
+</main>
+
+<script>
+const db=window.supabase.createClient(
+"https://rvbkwzpgwlwnncefxbcn.supabase.co",
+"sb_publishable_eyj2oZ1mkos4ccUEX5oZTA_7GdECvW6"
+);
+
+const modules=[
+["habits","Rotina e hábitos","✅","#55d6a0",["Hábito"]],
+["agenda","Agenda e tarefas","📅","#69a8f5",["Tarefa","Compromisso"]],
+["finance","Finanças pessoais","💰","#f4ce70",["Receita","Despesa"]],
+["shape","Projeto Shape","💪","#f49a65",["Treino","Peso","Medidas","Alimentação"]],
+["running","Corridas","🏃","#55cfcf",["Treino","Prova","Inscrição"]],
+["health","Saúde e bem-estar","❤️","#f47e91",["Consulta","Exame","Sono","Bem-estar"]],
+["college","Faculdade","🎓","#b59afa",["Prova","Trabalho","Estudo","Nota"]],
+["career","Carreira","💼","#81a5f5",["Projeto","Curso","Competência"]],
+["car","Meu carro","🚗","#adb9cd",["Abastecimento","Manutenção","Documento"]],
+["house","Casa e compras","🛒","#9bcc85",["Compra","Tarefa doméstica"]],
+["personal","Desenvolvimento pessoal","🧠","#e7a1cf",["Reflexão","Diário","Aprendizado"]],
+["goals","Metas e sonhos","🎯","#e6c477",["Meta","Sonho","Projeto"]],
+["travel","Lazer e viagens","✈️","#67c4f1",["Viagem","Evento","Lazer"]]
+];
+
+const $=id=>document.getElementById(id);
+let user=null;
+let records={};
+let current=null;
+let editing=null;
+let busy=false;
+let owner=null;
+
+function element(tag,text,cls){
+const e=document.createElement(tag);
+if(text!==undefined)e.textContent=text;
+if(cls)e.className=cls;
+return e;
+}
+
+function btn(text,fn,cls){
+const b=element("button",text,cls);
+b.type="button";
+b.onclick=fn;
+return b;
+}
+
+function list(key){
+return Array.isArray(records[key])?records[key]:[];
+}
+
+function today(){
+const d=new Date();
+return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+
+function money(n){
+return Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+
+async function login(create){
+if(!$("loginForm").reportValidity())return;
+$("message").textContent="Aguarde...";
+const email=$("email").value.trim();
+const password=$("password").value;
+try{
+const result=create
+?await db.auth.signUp({
+email,password,
+options:{emailRedirectTo:location.origin+location.pathname}
+})
+:await db.auth.signInWithPassword({email,password});
+if(result.error)throw result.error;
+$("message").textContent=create&&!result.data.session
+?"Confirme seu cadastro pelo e-mail.":"";
+}catch(e){
+$("message").textContent=e.message;
+}
+}
+
+$("loginForm").onsubmit=e=>{
+e.preventDefault();
+login(false);
+};
+
+$("signup").onclick=()=>login(true);
+$("logout").onclick=()=>{if(!busy)db.auth.signOut()};
+$("back").onclick=()=>{if(!busy)home()};
+
+async function load(){
+const id=user.id;
+$("status").textContent="Carregando...";
+const {data,error}=await db.from("life_os_data")
+.select("module,data").eq("user_id",id);
+if(!user||user.id!==id)return;
+if(error)throw error;
+records={};
+for(const row of data||[]){
+records[row.module]=row.data.items||[];
+}
+$("status").textContent="Sincronizado";
+home();
+}
+
+async function save(key,items){
+if(busy||!user)return false;
+busy=true;
+$("status").textContent="Salvando...";
+try{
+const {error}=await db.from("life_os_data").upsert({
+user_id:user.id,
+module:key,
+data:{items},
+updated_at:new Date().toISOString()
+},{onConflict:"user_id,module"});
+if(error)throw error;
+records[key]=items;
+$("status").textContent="Sincronizado";
+return true;
+}catch(e){
+$("status").textContent="Erro ao salvar";
+alert(e.message);
+return false;
+}finally{
+busy=false;
+}
+}
+
+function metric(title,value,color){
+const c=element("div",undefined,"card");
+c.append(element("small",title));
+const v=element("div",value,"metric");
+v.style.color=color;
+c.append(v);
+return c;
+}
+
+function home(){
+current=null;
+editing=null;
+$("back").hidden=true;
+const c=$("content");
+c.replaceChildren();
+c.append(element("h2","Minha central de vida"));
+c.append(element("p",new Date().toLocaleDateString("pt-BR",{dateStyle:"full"})));
+
+const habits=list("habits");
+const goals=list("goals");
+const finance=list("finance").filter(r=>r.date.slice(0,7)===today().slice(0,7));
+const balance=finance.reduce((s,r)=>s+(r.category==="Receita"?1:-1)*Number(r.value||0),0);
+
+const g=element("div",undefined,"grid");
+g.append(
+metric("Hábitos concluídos",habits.filter(r=>r.done).length+"/"+habits.length,"#55d6a0"),
+metric("Saldo do mês",money(balance),"#f4ce70"),
+metric("Corridas registradas",list("running").filter(r=>r.category!=="Inscrição").length,"#55cfcf"),
+metric("Metas concluídas",goals.filter(r=>r.done).length+"/"+goals.length,"#b59afa")
+);
+c.append(g);
+
+const tasks=element("div",undefined,"card");
+tasks.append(element("h3","Minhas pendências"));
+const pending=list("agenda").filter(r=>!r.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+if(!pending.length)tasks.append(element("p","Nenhuma pendência."));
+for(const r of pending)tasks.append(element("p",r.date+" • "+r.title));
+c.append(tasks);
+
+c.append(element("h2","Meus módulos"));
+const grid=element("div",undefined,"grid");
+for(const m of modules){
+const b=btn("",()=>{if(!busy){editing=null;openModule(m[0])}},"tile");
+b.style.borderTop="3px solid "+m[3];
+b.append(element("div",m[2],"icon"));
+b.append(element("strong",m[1]));
+b.append(element("p",list(m[0]).length+" registros"));
+grid.append(b);
+}
+c.append(grid);
+}
+
+function openModule(key){
+current=key;
+$("back").hidden=false;
+const m=modules.find(x=>x[0]===key);
+const c=$("content");
+c.replaceChildren();
+c.append(element("h2",m[2]+" "+m[1]));
+
+const old=list(key).find(r=>r.id===editing);
+const card=element("div",undefined,"card");
+card.append(element("h3",old?"Editar registro":"Novo registro"));
+
+const form=element("form");
+
+const title=element("input");
+title.placeholder="Título";
+title.required=true;
+title.value=old?.title||"";
+
+const category=element("select");
+for(const item of m[4]){
+const option=element("option",item);
+option.value=item;
+category.append(option);
+}
+if(old)category.value=old.category;
+
+const date=element("input");
+date.type="date";
+date.required=true;
+date.value=old?.date||today();
+
+const value=element("input");
+value.type="number";
+value.min="0";
+value.step="0.01";
+const labels={
+finance:"Valor em R$",
+running:"Distância em km",
+shape:"Medida ou peso",
+car:"Valor em R$",
+house:"Valor em R$",
+travel:"Valor em R$",
+college:"Nota"
+};
+value.placeholder=labels[key]||"Valor opcional";
+value.value=old?.value??"";
+
+const notes=element("textarea");
+notes.placeholder="Observações";
+notes.rows=3;
+notes.value=old?.notes||"";
+
+const submit=element("button",old?"Salvar alterações":"Adicionar registro");
+submit.type="submit";
+
+form.append(title,category,date);
+if(labels[key])form.append(value);
+form.append(notes,submit);
+
+if(old)form.append(btn("Cancelar",()=>{
+editing=null;
+openModule(key);
+},"secondary"));
+
+form.onsubmit=async e=>{
+e.preventDefault();
+if(busy||!title.value.trim())return;
+const record={
+id:old?.id||crypto.randomUUID(),
+title:title.value.trim(),
+category:category.value,
+date:date.value,
+value:value.value===""?null:Number(value.value),
+notes:notes.value,
+done:old?.done||false
+};
+const next=old
+?list(key).map(r=>r.id===old.id?record:r)
+:[...list(key),record];
+
+submit.disabled=true;
+if(await save(key,next)){
+editing=null;
+openModule(key);
+}else submit.disabled=false;
+};
+
+card.append(form);
+c.append(card);
+
+const history=element("div",undefined,"card");
+history.append(element("h3","Meus registros"));
+
+if(!list(key).length){
+history.append(element("p","Nenhum registro cadastrado."));
+}
+
+for(const r of [...list(key)].sort((a,b)=>b.date.localeCompare(a.date))){
+const entry=element("div",undefined,"entry");
+entry.append(element("strong",(r.done?"✓ ":"")+r.title));
+entry.append(element("p",r.category+" • "+r.date));
+
+if(r.value!==null&&r.value!==undefined){
+entry.append(element("p",["finance","car","house","travel"].includes(key)?money(r.value):String(r.value)));
+}
+if(r.notes)entry.append(element("p",r.notes));
+
+entry.append(
+btn(r.done?"Reabrir":"Concluir",async()=>{
+if(await save(key,list(key).map(x=>x.id===r.id?{...x,done:!x.done}:x)))openModule(key);
+},"secondary"),
+btn("Editar",()=>{
+if(busy)return;
+editing=r.id;
+openModule(key);
+window.scrollTo(0,0);
+},"secondary"),
+btn("Excluir",async()=>{
+if(confirm("Excluir este registro?")){
+if(await save(key,list(key).filter(x=>x.id!==r.id)))openModule(key);
+}
+},"danger")
+);
+history.append(entry);
+}
+c.append(history);
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+setTimeout(async()=>{
+user=session?.user||null;
+if(!user){
+owner=null;
+records={};
+$("auth").hidden=false;
+$("app").hidden=true;
+$("logout").hidden=true;
+$("password").value="";
+$("status").textContent="";
+$("content").replaceChildren();
+return;
+}
+if(owner===user.id)return;
+owner=user.id;
+$("auth").hidden=true;
+$("app").hidden=false;
+$("logout").hidden=false;
+try{
+await load();
+}catch(e){
+$("status").textContent="Falha na conexão";
+$("content").replaceChildren(
+element("p",e.message),
+btn("Tentar novamente",async()=>{
+try{await load()}catch(err){alert(err.message)}
+})
+);
+}
+},0);
+});
+</script>
+</body>
+</html>
