@@ -1,4 +1,3 @@
-JavaScript
 let financeMonth=dateKey().slice(0,7);
 let financeTab="Visão geral";
 let financeFilter="Todos";
