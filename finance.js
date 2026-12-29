@@ -1,777 +1,604 @@
-let financeMonth = dateKey().slice(0,7);
-let financeFilter = "Todos";
+let financeMonth=dateKey().slice(0,7);
+let financeTab="Visão geral";
+let financeFilter="Todos";
 
-const expenseGroups = [
-"Moradia",
-"Alimentação",
-"Transporte",
-"Combustível",
-"Faculdade",
-"Saúde",
-"Academia",
-"Lazer",
-"Assinaturas",
-"Compras",
-"Cartão de crédito",
-"Impostos",
-"Outros"
-];
+const expenseGroups=["Moradia","Alimentação","Transporte","Combustível","Faculdade","Saúde","Academia","Lazer","Assinaturas","Compras","Impostos","Outros"];
+const incomeGroups=["Salário","Renda extra","Benefícios","Reembolso","Outros"];
 
-const incomeGroups = [
-"Salário",
-"Renda extra",
-"Benefícios",
-"Reembolso",
-"Outros"
-];
-
-function financeDate(d){
-return String(d||"").split("-").reverse().join("/");
+function fCard(t){
+const c=el("div",undefined,"card");
+c.append(el("h2",t));
+return c;
 }
 
-function financeNumber(n){
-return Math.round(Number(n||0)*100)/100;
+function fField(form,label,type,value){
+const w=el("label",label);
+const i=el("input");
+i.type=type;
+i.value=value??"";
+if(type==="number")i.step="0.01";
+w.append(i);
+form.append(w);
+return i;
 }
 
-function financeField(form,label,type,value){
-const wrapper=el("label",label);
-const input=el("input");
-input.type=type;
-input.value=value??"";
-wrapper.append(input);
-form.append(wrapper);
-return input;
+function fSelect(form,label,options,value){
+const w=el("label",label);
+const s=el("select");
+for(const name of options){
+const o=el("option",name);
+o.value=name;
+s.append(o);
+}
+if(options.includes(value))s.value=value;
+w.append(s);
+form.append(w);
+return s;
 }
 
-function financeSelect(form,label,options,value){
-const wrapper=el("label",label);
-const select=el("select");
-
-for(const text of options){
-const option=el("option",text);
-option.value=text;
-select.append(option);
-}
-
-if(options.includes(value))select.value=value;
-wrapper.append(select);
-form.append(wrapper);
-return select;
-}
-
-function financeTotals(items){
-let income=0;
-let expense=0;
-let pending=0;
-
-for(const r of items){
-const value=Number(r.value||0);
-
-if(r.category==="Receita"){
-income+=value;
-}else if(r.category==="Despesa"){
-expense+=value;
-if(r.paid===false)pending+=value;
-}
-}
-
-return {
-income,
-expense,
-pending,
-balance:income-expense
+function fSubmit(form,text,fn){
+const b=el("button",text);
+b.type="submit";
+form.append(b);
+form.onsubmit=async e=>{
+e.preventDefault();
+if(busy)return;
+b.disabled=true;
+try{await fn()}catch(err){alert(err.message)}
+finally{b.disabled=false}
 };
 }
 
-function financeChart(items){
-const card=el("div",undefined,"card");
-card.append(el("h2","Despesas por categoria"));
+function fAmount(form,label,value){
+const i=fField(form,label,"number",value);
+i.min="0.01";
+i.required=true;
+return i;
+}
 
+function fNumber(n){
+return Math.round(Number(n||0)*100)/100;
+}
+
+function fSum(items){
+return items.reduce((s,r)=>s+Math.round(Number(r.value||0)*100),0)/100;
+}
+
+function fItems(month=financeMonth){
+return list("finance").filter(r=>r.date?.slice(0,7)===month);
+}
+
+function fDate(d){
+return String(d||"").split("-").reverse().join("/");
+}
+
+function fAddMonth(month,n){
+const [y,m]=month.split("-").map(Number);
+return dateKey(new Date(y,m-1+n,1)).slice(0,7);
+}
+
+function fParcelDate(date,n){
+const month=fAddMonth(date.slice(0,7),n);
+const [y,m]=month.split("-").map(Number);
+return month+"-"+String(Math.min(Number(date.slice(8,10)),new Date(y,m,0).getDate())).padStart(2,"0");
+}
+
+function fBudget(month=financeMonth){
+return list("finance_budget").find(r=>r.month===month)||{};
+}
+
+function fReserveBalance(){
+return list("finance_reserve").reduce((s,r)=>s+(r.type==="Resgate"?-1:1)*Number(r.value||0),0);
+}
+
+function fPlan(month=financeMonth){
+const items=fItems(month);
+const b=fBudget(month);
+const income=fSum(items.filter(r=>r.category==="Receita"));
+const expense=fSum(items.filter(r=>r.category==="Despesa"));
+const received=fSum(items.filter(r=>r.category==="Receita"&&r.paid!==false));
+const pending=fSum(items.filter(r=>r.category==="Despesa"&&r.paid===false));
+const fixed=fSum(items.filter(r=>r.category==="Despesa"&&r.frequency==="Fixa"));
+const fixedExtra=Math.max(0,Number(b.fixed||0)-fixed);
+const plannedIncome=Math.max(income,Number(b.income||0));
+const opening=Number(b.opening||0);
+const saving=Number(b.saving||0);
+return {
+income,expense,received,pending,fixedExtra,plannedIncome,opening,saving,
+available:fNumber(opening+plannedIncome-expense-fixedExtra-saving),
+cash:fNumber(opening+received-expense+pending),
+safe:fNumber(opening+received-expense-fixedExtra-saving)
+};
+}
+
+function fGo(tab){
+if(busy)return;
+financeTab=tab;
+editing=null;
+render();
+window.scrollTo(0,0);
+}
+
+function financePage(){
+const c=$("content");
+c.append(el("h1","Minhas finanças"));
+c.append(el("p","Planeje antes de gastar. • v1.2.2","muted"));
+const tabs=el("div",undefined,"actions");
+tabs.style.marginBottom="15px";
+
+for(const name of ["Visão geral","Orçamento","Lançamentos","Cartões","Parcelas","Reserva","Importar","Simulador"]){
+tabs.append(btn(name,()=>fGo(name),financeTab===name?"":"secondary"));
+}
+
+c.append(tabs);
+
+const period=fCard("Período");
+const month=fField(period,"Mês de referência","month",financeMonth);
+month.onchange=()=>{
+if(!month.value||busy)return;
+financeMonth=month.value;
+editing=null;
+render();
+};
+c.append(period);
+
+if(financeTab==="Visão geral")fOverview(c);
+else if(financeTab==="Orçamento")fBudgetPage(c);
+else if(financeTab==="Lançamentos")fTransactions(c);
+else if(financeTab==="Cartões")fCards(c);
+else if(financeTab==="Parcelas")fInstallments(c);
+else if(financeTab==="Reserva")fReserve(c);
+else if(financeTab==="Importar")fImport(c);
+else if(financeTab==="Simulador")fSimulator(c);
+}
+
+function fOverview(c){
+const p=fPlan();
+const b=fBudget();
+const main=fCard("Quanto ainda posso gastar?");
+main.style.borderTop="3px solid #55d6a0";
+const v=el("div",money(p.available),"metric");
+v.style.color=p.available>=0?"#55d6a0":"#f47e91";
+v.style.fontSize="34px";
+main.append(v,el("p","Disponível previsto após despesas e meta de economia.","muted"));
+
+if(!b.month){
+main.append(el("p","Configure seu orçamento para melhorar a previsão."));
+}
+
+const [y,m]=financeMonth.split("-").map(Number);
+const days=new Date(y,m,0).getDate();
+const current=dateKey().slice(0,7);
+const remaining=financeMonth===current?days-new Date().getDate()+1:financeMonth>current?days:0;
+
+if(remaining>0){
+main.append(el("strong","Limite diário previsto: "+money(Math.max(0,p.available)/remaining)));
+}
+
+main.append(el("p","Disponível com receitas recebidas: "+money(p.safe)));
+main.append(btn("Configurar orçamento",()=>fGo("Orçamento")));
+c.append(main);
+
+const g=el("div",undefined,"grid");
+g.append(
+metric("Receitas previstas",money(p.plannedIncome),"#55d6a0"),
+metric("Despesas",money(p.expense),"#f47e91"),
+metric("Caixa estimado",money(p.cash),"#55cfcf"),
+metric("Contas a pagar",money(p.pending),"#69a8f5"),
+metric("Meta de economia",money(p.saving),"#f4ce70"),
+metric("Reserva",money(fReserveBalance()),"#b59afa")
+);
+c.append(g);
+
+const chart=fCard("Despesas por categoria");
 const groups=new Map();
-
-for(const r of items){
+for(const r of fItems()){
 if(r.category!=="Despesa")continue;
 const name=r.group||"Outros";
 groups.set(name,(groups.get(name)||0)+Number(r.value||0));
 }
 
-const values=[...groups.entries()].sort((a,b)=>b[1]-a[1]);
-const total=values.reduce((s,r)=>s+r[1],0);
+const colors=["#b59afa","#55d6a0","#f4ce70","#69a8f5","#f47e91","#f49a65"];
 
-const colors=[
-"#b59afa",
-"#55d6a0",
-"#f4ce70",
-"#69a8f5",
-"#f47e91",
-"#f49a65",
-"#55cfcf"
-];
+if(!groups.size)chart.append(el("p","Nenhuma despesa cadastrada.","muted"));
 
-if(!total){
-card.append(el("p","Nenhuma despesa no período.","muted"));
-return card;
-}
-
-values.forEach(([name,value],i)=>{
-const pct=value/total*100;
+[...groups.entries()].sort((a,b)=>b[1]-a[1]).forEach(([name,value],i)=>{
 const row=el("div",undefined,"row");
-
-row.append(
-el("strong",name),
-el("small",money(value)+" • "+pct.toFixed(1)+"%")
-);
-
-const bar=el("div",undefined,"progress");
-const fill=el("div");
-fill.style.width=pct+"%";
-fill.style.background=colors[i%colors.length];
-
-bar.append(fill);
-card.append(row,bar);
+row.append(el("strong",name),el("small",money(value)));
+const bar=progress(p.expense?value/p.expense*100:0);
+bar.firstChild.style.background=colors[i%colors.length];
+chart.append(row,bar);
 });
+c.append(chart);
 
-return card;
+const future=fCard("Próximos 6 meses");
+for(let i=1;i<=6;i++){
+const month=fAddMonth(financeMonth,i);
+const t=fPlan(month);
+const row=el("div",undefined,"row");
+row.append(el("strong",month.split("-").reverse().join("/")),el("small",money(t.expense+t.fixedExtra)));
+future.append(row,progress((t.expense+t.fixedExtra)/Math.max(p.plannedIncome,t.expense+t.fixedExtra,1)*100));
+}
+future.append(el("small","Considera despesas e orçamentos cadastrados."));
+c.append(future);
 }
 
-function financePage(){
-const c=$("content");
-
-c.append(
-el("h1","Minhas finanças"),
-el("p","Organize seu dinheiro e acompanhe sua evolução.","muted")
-);
-
-const period=el("div",undefined,"card");
-const month=el("input");
-month.type="month";
-month.value=financeMonth;
-
-month.onchange=()=>{
-if(!month.value)return;
-financeMonth=month.value;
-editing=null;
-render();
-};
-
-period.append(el("label","Período"),month);
-c.append(period);
-
-const items=list("finance").filter(
-r=>r.date?.slice(0,7)===financeMonth
-);
-
-const totals=financeTotals(items);
-const grid=el("div",undefined,"grid");
-
-grid.append(
-metric("Receitas",money(totals.income),"#55d6a0"),
-metric("Despesas",money(totals.expense),"#f47e91"),
-metric("Saldo previsto",money(totals.balance),"#f4ce70"),
-metric("Despesas a pagar",money(totals.pending),"#69a8f5")
-);
-
-c.append(grid,financeChart(items));
-
-const formCard=el("div",undefined,"card");
-const old=list("finance").find(r=>r.id===editing);
-
-formCard.append(el("h2",old?"Editar lançamento":"Novo lançamento"));
-
+function fBudgetPage(c){
+const old=fBudget();
+const card=fCard("Meu orçamento mensal");
 const form=el("form");
 
-const title=financeField(
-form,"Descrição","text",old?.title
-);
+const opening=fField(form,"Saldo no início do mês","number",old.opening??0);
+const income=fField(form,"Receita total esperada","number",old.income??0);
+const fixed=fField(form,"Total previsto de contas fixas","number",old.fixed??0);
+const saving=fField(form,"Meta de economia mensal","number",old.saving??0);
 
+for(const i of [income,fixed,saving])i.min="0";
+
+form.append(el("p","Informe os totais previstos. As contas fixas já cadastradas não serão somadas novamente.","muted"));
+form.append(el("h2","Limites por categoria"));
+
+const fields={};
+for(const name of expenseGroups){
+fields[name]=fField(form,name,"number",old.limits?.[name]??"");
+fields[name].min="0";
+}
+
+fSubmit(form,"Salvar orçamento",async()=>{
+const limits={};
+for(const name of expenseGroups){
+if(fields[name].value!=="")limits[name]=fNumber(fields[name].value);
+}
+const r={
+month:financeMonth,
+opening:fNumber(opening.value),
+income:fNumber(income.value),
+fixed:fNumber(fixed.value),
+saving:fNumber(saving.value),
+limits
+};
+if(await save("finance_budget",[...list("finance_budget").filter(x=>x.month!==financeMonth),r]))render();
+});
+
+card.append(form);
+c.append(card);
+
+const limits=fCard("Acompanhamento dos limites");
+for(const [name,max] of Object.entries(old.limits||{})){
+const used=fSum(fItems().filter(r=>r.category==="Despesa"&&r.group===name));
+const row=el("div",undefined,"row");
+row.append(el("strong",name),el("small",money(used)+" / "+money(max)));
+const bar=progress(max?used/max*100:used?100:0);
+bar.firstChild.style.background=used>max?"#f47e91":max&&used/max>=0.8?"#f4ce70":"#55d6a0";
+limits.append(row,bar,el("p",used>max?"Limite excedido em "+money(used-max):"Restam "+money(max-used),"muted"));
+}
+if(!Object.keys(old.limits||{}).length)limits.append(el("p","Nenhum limite definido.","muted"));
+c.append(limits);
+
+const recurring=fCard("Contas fixas futuras");
+const months=fField(recurring,"Quantidade de meses","number",3);
+months.min="1";
+months.max="12";
+months.step="1";
+
+recurring.append(btn("Gerar contas futuras",async()=>{
+if(busy)return;
+const n=Number(months.value);
+if(!Number.isInteger(n)||n<1||n>12)return alert("Informe de 1 a 12 meses.");
+const existing=list("finance");
+const additions=[];
+
+for(const r of fItems().filter(x=>x.category==="Despesa"&&x.frequency==="Fixa"&&!x.batch)){
+const origin=r.recurringOrigin||r.id;
+for(let i=1;i<=n;i++){
+const date=fParcelDate(r.date,i);
+const duplicate=[...existing,...additions].some(x=>x.category==="Despesa"&&x.date?.slice(0,7)===date.slice(0,7)&&((x.recurringOrigin||x.id)===origin||(fNormalize(x.title)===fNormalize(r.title)&&Number(x.value)===Number(r.value))));
+if(duplicate)continue;
+additions.push({...r,id:crypto.randomUUID(),recurringOrigin:origin,date,paid:false,done:false,externalId:"",source:""});
+}
+}
+if(!additions.length)return alert("Nenhuma nova conta encontrada.");
+if(confirm("Gerar "+additions.length+" contas futuras?")){
+if(await save("finance",[...existing,...additions]))render();
+}
+}));
+c.append(recurring);
+}
+
+function fCardSelect(value){
+const s=el("select");
+const none=el("option","Sem cartão");
+none.value="";
+s.append(none);
+for(const r of list("finance_cards")){
+const o=el("option",r.title);
+o.value=r.id;
+s.append(o);
+}
+s.value=value||"";
+return s;
+}
+
+function fTransactions(c){
+const old=list("finance").find(r=>r.id===editing);
+const card=fCard(old?"Editar lançamento":"Novo lançamento");
+const form=el("form");
+const title=fField(form,"Descrição","text",old?.title);
 title.required=true;
-
-const type=financeSelect(
-form,"Tipo",["Receita","Despesa"],
-old?.category||"Despesa"
-);
-
-const group=financeSelect(
-form,"Categoria",
-type.value==="Receita"?incomeGroups:expenseGroups,
-old?.group
-);
+const type=fSelect(form,"Tipo",["Receita","Despesa"],old?.category||"Despesa");
+const group=fSelect(form,"Categoria",type.value==="Receita"?incomeGroups:expenseGroups,old?.group||"Outros");
 
 type.onchange=()=>{
 group.replaceChildren();
-
-const options=type.value==="Receita"
-?incomeGroups:expenseGroups;
-
-for(const name of options){
-const option=el("option",name);
-option.value=name;
-group.append(option);
+for(const name of type.value==="Receita"?incomeGroups:expenseGroups){
+const o=el("option",name);
+o.value=name;
+group.append(o);
 }
+group.value="Outros";
 };
 
-const value=financeField(
-form,"Valor em R$","number",old?.value
-);
-
-value.required=true;
-value.min="0.01";
-value.step="0.01";
-
-const date=financeField(
-form,"Data","date",old?.date||dateKey()
-);
-
+const value=fAmount(form,"Valor em R$",old?.value);
+const date=fField(form,"Data ou vencimento","date",old?.date||dateKey());
 date.required=true;
 
-const payment=financeSelect(
-form,"Forma de pagamento",
-["Pix","Débito","Crédito","Dinheiro","Boleto","Transferência","Outros"],
-old?.payment||"Pix"
-);
+const payment=fSelect(form,"Pagamento",["Pix","Débito","Crédito","Dinheiro","Boleto","Transferência","Outros"],old?.payment||"Pix");
+const label=el("label","Cartão vinculado");
+const cardSelect=fCardSelect(old?.cardId);
+label.append(cardSelect);
+form.append(label);
 
-const situation=financeSelect(
-form,"Situação",
-["Realizado","Pendente"],
-old?.paid===false?"Pendente":"Realizado"
-);
+const toggle=()=>{
+label.hidden=payment.value!=="Crédito"||type.value!=="Despesa";
+};
 
-const frequency=financeSelect(
-form,"Classificação",
-["Variável","Fixa"],
-old?.frequency||"Variável"
-);
+payment.onchange=toggle;
+type.addEventListener("change",toggle);
+toggle();
 
+const situation=fSelect(form,"Situação",["Realizado","Pendente"],old?.paid===false?"Pendente":"Realizado");
+const frequency=fSelect(form,"Classificação",["Variável","Fixa"],old?.frequency||"Variável");
 const notes=el("textarea");
 notes.placeholder="Observações";
 notes.value=old?.notes||"";
 form.append(notes);
 
-const submit=el("button",old?"Salvar alterações":"Adicionar lançamento");
-submit.type="submit";
-form.append(submit);
-
-if(old){
-form.append(btn("Cancelar",()=>{
-editing=null;
-render();
-},"secondary"));
-}
-
-form.onsubmit=async e=>{
-e.preventDefault();
-
-if(busy||!title.value.trim())return;
-
-const record={
+fSubmit(form,old?"Salvar alterações":"Adicionar lançamento",async()=>{
+if(!title.value.trim())return;
+const r={
 ...old,
 id:old?.id||crypto.randomUUID(),
 title:title.value.trim(),
 category:type.value,
 group:group.value,
+value:fNumber(value.value),
 date:date.value,
-value:financeNumber(value.value),
 payment:payment.value,
-frequency:frequency.value,
+cardId:label.hidden?"":cardSelect.value,
 paid:situation.value==="Realizado",
-notes:notes.value,
-done:situation.value==="Realizado"
+done:situation.value==="Realizado",
+frequency:frequency.value,
+notes:notes.value
 };
-
-const next=old
-?list("finance").map(r=>r.id===old.id?record:r)
-:[...list("finance"),record];
-
-submit.disabled=true;
-
+const next=old?list("finance").map(x=>x.id===old.id?r:x):[...list("finance"),r];
 if(await save("finance",next)){
-financeMonth=record.date.slice(0,7);
+financeMonth=r.date.slice(0,7);
 editing=null;
 render();
-}else{
-submit.disabled=false;
 }
-};
-
-formCard.append(form);
-c.append(formCard);
-
-c.append(financeImportCard());
-
-const history=el("div",undefined,"card");
-history.append(el("h2","Lançamentos do mês"));
-
-const filter=el("select");
-
-for(const name of ["Todos","Receita","Despesa","Pendentes"]){
-const option=el("option",name);
-option.value=name;
-filter.append(option);
-}
-
-filter.value=financeFilter;
-filter.onchange=()=>{
-financeFilter=filter.value;
-render();
-};
-
-history.append(filter);
-
-const filtered=items.filter(r=>{
-if(financeFilter==="Todos")return true;
-if(financeFilter==="Pendentes")return r.paid===false;
-return r.category===financeFilter;
 });
 
-filtered.sort((a,b)=>b.date.localeCompare(a.date));
+if(old)form.append(btn("Cancelar",()=>{editing=null;render()},"secondary"));
+card.append(form);
+c.append(card);
 
-if(!filtered.length){
-history.append(el("p","Nenhum lançamento encontrado.","muted"));
-}
+const history=fCard("Lançamentos do mês");
+const filter=fSelect(history,"Filtrar",["Todos","Receita","Despesa","Pendentes"],financeFilter);
+filter.onchange=()=>{financeFilter=filter.value;render()};
 
-for(const r of filtered){
+const items=fItems().filter(r=>financeFilter==="Todos"||(financeFilter==="Pendentes"?r.paid===false:r.category===financeFilter));
+
+if(!items.length)history.append(el("p","Nenhum lançamento.","muted"));
+
+for(const r of [...items].sort((a,b)=>b.date.localeCompare(a.date))){
 const entry=el("div",undefined,"entry");
 const row=el("div",undefined,"row");
-
-const amount=el("strong",
-(r.category==="Receita"?"+ ":"− ")+money(r.value)
-);
-
-amount.style.color=r.category==="Receita"
-?"#55d6a0":"#f47e91";
-
+const amount=el("strong",(r.category==="Receita"?"+ ":"− ")+money(r.value));
+amount.style.color=r.category==="Receita"?"#55d6a0":"#f47e91";
 row.append(el("strong",r.title),amount);
-
-entry.append(
-row,
-el("p",financeDate(r.date)+" • "+(r.group||"Outros"),"muted"),
-el("small",(r.payment||"Não informado")+" • "+(r.paid===false?"Pendente":"Realizado"))
-);
-
+entry.append(row,el("p",fDate(r.date)+" • "+(r.group||"Outros"),"muted"),el("small",(r.payment||"Não informado")+" • "+(r.paid===false?"Pendente":"Realizado")));
 if(r.notes)entry.append(el("p",r.notes));
 
 const actions=el("div",undefined,"actions");
-
 actions.append(
 btn(r.paid===false?"Marcar realizado":"Marcar pendente",async()=>{
 const paid=r.paid===false;
-const next=list("finance").map(x=>
-x.id===r.id?{...x,paid,done:paid}:x
-);
-if(await save("finance",next))render();
+if(await save("finance",list("finance").map(x=>x.id===r.id?{...x,paid,done:paid}:x)))render();
 },"secondary"),
-
-btn("Editar",()=>{
-if(busy)return;
-editing=r.id;
-render();
-window.scrollTo(0,0);
-},"secondary"),
-
+btn("Editar",()=>{editing=r.id;render();window.scrollTo(0,0)},"secondary"),
 btn("Excluir",async()=>{
-if(confirm("Excluir este lançamento?")){
+if(confirm("Excluir lançamento?")){
 if(await save("finance",list("finance").filter(x=>x.id!==r.id)))render();
 }
 },"danger")
 );
-
 entry.append(actions);
 history.append(entry);
 }
-
 c.append(history);
 }
 
-function parseFinanceValue(raw){
-let s=String(raw||"").trim()
-.replace(/R\$/g,"")
-.replace(/\s/g,"");
-
-if(s.includes(",")&&s.includes(".")){
-if(s.lastIndexOf(",")>s.lastIndexOf(".")){
-s=s.replace(/\./g,"").replace(",",".");
-}else{
-s=s.replace(/,/g,"");
-}
-}else if(s.includes(",")){
-s=s.replace(",",".");
+function fCards(c){
+const old=list("finance_cards").find(r=>r.id===editing);
+const card=fCard(old?"Editar cartão":"Cadastrar cartão");
+const form=el("form");
+const title=fField(form,"Nome do cartão","text",old?.title);
+title.required=true;
+const limit=fAmount(form,"Limite total",old?.limit);
+const closing=fField(form,"Dia de fechamento","number",old?.closing||1);
+const due=fField(form,"Dia de vencimento","number",old?.due||10);
+for(const i of [closing,due]){
+i.min="1";i.max="31";i.step="1";i.required=true;
 }
 
-return Number(s);
-}
-
-function parseFinanceDate(raw){
-const s=String(raw||"").trim();
-
-let result="";
-
-if(/^\d{4}-\d{2}-\d{2}$/.test(s)){
-result=s;
-}else if(/^\d{2}\/\d{2}\/\d{4}$/.test(s)){
-const [d,m,y]=s.split("/");
-result=y+"-"+m+"-"+d;
-}else if(/^\d{8}/.test(s)){
-result=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
-}
-
-if(!result)return "";
-
-const date=new Date(result+"T12:00:00");
-
-if(Number.isNaN(date.getTime()))return "";
-if(dateKey(date)!==result)return "";
-
-return result;
-}
-
-function normalizeFinanceText(s){
-return String(s||"")
-.normalize("NFD")
-.replace(/[\u0300-\u036f]/g,"")
-.toLowerCase()
-.trim();
-}
-
-function parseCSVRows(text,separator){
-const rows=[];
-let row=[];
-let field="";
-let quoted=false;
-
-for(let i=0;i<text.length;i++){
-const ch=text[i];
-
-if(ch==='"'){
-if(quoted&&text[i+1]==='"'){
-field+='"';
-i++;
-}else{
-quoted=!quoted;
-}
-}else if(ch===separator&&!quoted){
-row.push(field);
-field="";
-}else if((ch==="\n"||ch==="\r")&&!quoted){
-if(ch==="\r"&&text[i+1]==="\n")i++;
-row.push(field);
-if(row.some(v=>v.trim()))rows.push(row);
-row=[];
-field="";
-}else{
-field+=ch;
-}
-}
-
-row.push(field);
-if(row.some(v=>v.trim()))rows.push(row);
-
-return rows;
-}
-
-function parseFinanceCSV(text){
-text=text.replace(/^\uFEFF/,"");
-
-const first=text.split(/\r?\n/)[0];
-
-const separator=first.includes(";")?";":
-first.includes("\t")?"\t":",";
-
-const rows=parseCSVRows(text,separator);
-
-if(rows.length<2){
-throw new Error("O CSV não contém lançamentos.");
-}
-
-const headers=rows.shift().map(normalizeFinanceText);
-
-const find=names=>headers.findIndex(h=>names.includes(h));
-
-const dateIndex=find([
-"data","date","data lancamento",
-"data de lancamento","transaction date"
-]);
-
-const titleIndex=find([
-"descricao","description","historico",
-"titulo","title","memo","lancamento"
-]);
-
-const valueIndex=find([
-"valor","amount","value","valor (r$)"
-]);
-
-const typeIndex=find([
-"tipo","type","natureza"
-]);
-
-const idIndex=find([
-"id","identificador","fitid"
-]);
-
-if(dateIndex<0||titleIndex<0||valueIndex<0){
-throw new Error(
-"CSV incompatível. São necessárias as colunas Data, Descrição e Valor."
-);
-}
-
-const output=[];
-let ignored=0;
-
-for(const row of rows){
-const date=parseFinanceDate(row[dateIndex]);
-const title=String(row[titleIndex]||"").trim();
-const raw=String(row[valueIndex]||"").trim();
-const value=parseFinanceValue(raw);
-
-if(!date||!title||!raw||!Number.isFinite(value)||value===0){
-ignored++;
-continue;
-}
-
-const type=normalizeFinanceText(row[typeIndex]);
-
-const expense=[
-"despesa","debito","saida","debit"
-].includes(type);
-
-const income=[
-"receita","credito","entrada","credit"
-].includes(type);
-
-output.push({
-title,
-date,
-value:Math.abs(financeNumber(value)),
-category:expense?"Despesa":income?"Receita":value<0?"Despesa":"Receita",
-externalId:idIndex>=0?String(row[idIndex]||""):""
+fSubmit(form,"Salvar cartão",async()=>{
+if(!title.value.trim())return;
+const r={id:old?.id||crypto.randomUUID(),title:title.value.trim(),limit:fNumber(limit.value),closing:Number(closing.value),due:Number(due.value)};
+const next=old?list("finance_cards").map(x=>x.id===old.id?r:x):[...list("finance_cards"),r];
+if(await save("finance_cards",next)){editing=null;render()}
 });
-}
 
-return {items:output,ignored};
-}
+if(old)form.append(btn("Cancelar",()=>{editing=null;render()},"secondary"));
+card.append(form);
+c.append(card);
 
-function parseFinanceOFX(text){
-const blocks=text.match(
-/<STMTTRN>[\s\S]*?(?=<\/STMTTRN>|<STMTTRN>|<\/BANKTRANLIST>)/gi
-)||[];
-
-const output=[];
-let ignored=0;
-
-for(const block of blocks){
-const get=tag=>{
-const regex=new RegExp("<"+tag+">([^<\\r\\n]*)","i");
-return block.match(regex)?.[1]?.trim()||"";
-};
-
-const date=parseFinanceDate(get("DTPOSTED"));
-const raw=get("TRNAMT");
-const value=parseFinanceValue(raw);
-const title=get("NAME")||get("MEMO")||"Movimentação bancária";
-
-if(!date||!raw||!Number.isFinite(value)||value===0){
-ignored++;
-continue;
-}
-
-output.push({
-title,
-date,
-value:Math.abs(financeNumber(value)),
-category:value<0?"Despesa":"Receita",
-externalId:get("FITID")
-});
-}
-
-return {items:output,ignored};
-}
-
-function financeFingerprint(r){
-return [
-r.date,
-normalizeFinanceText(r.title),
-Number(r.value).toFixed(2),
-r.category
-].join("|");
-}
-
-function financeImportCard(){
-const card=el("div",undefined,"card");
-
-card.append(
-el("h2","Importar extrato bancário"),
-el("p","Selecione um extrato CSV ou OFX. Revise os lançamentos antes de importar.","muted")
+for(const r of list("finance_cards")){
+const box=fCard(r.title);
+const items=list("finance").filter(x=>x.cardId===r.id&&x.category==="Despesa");
+const used=fSum(items.filter(x=>x.paid===false));
+const monthly=fSum(items.filter(x=>x.date?.slice(0,7)===financeMonth));
+box.append(
+el("small","Limite total"),
+el("div",money(r.limit),"metric"),
+el("p","Comprometido: "+money(used)),
+progress(used/r.limit*100),
+el("p","Disponível estimado: "+money(r.limit-used)),
+el("p","Lançamentos do mês: "+money(monthly)),
+el("small","Fecha dia "+r.closing+" • Vence dia "+r.due)
 );
-
-const file=el("input");
-file.type="file";
-file.accept=".csv,.ofx";
-
-const preview=el("div");
-const source=el("input");
-source.placeholder="Banco ou conta (ex.: Nubank)";
-source.maxLength=80;
-
-card.append(
-el("label","Identificação da conta"),
-source,
-file,
-preview
+const actions=el("div",undefined,"actions");
+actions.append(
+btn("Editar",()=>{editing=r.id;render();window.scrollTo(0,0)},"secondary"),
+btn("Excluir",async()=>{
+if(items.length)return alert("Remova os vínculos antes de excluir.");
+if(confirm("Excluir cartão?")){
+if(await save("finance_cards",list("finance_cards").filter(x=>x.id!==r.id)))render();
+}
+},"danger")
 );
-
-file.onchange=async()=>{
-preview.replaceChildren();
-
-const selected=file.files?.[0];
-if(!selected)return;
-
-if(selected.size>5000000){
-preview.append(el("p","Arquivo muito grande. Limite de 5 MB."));
-return;
+box.append(actions);
+c.append(box);
+}
+c.append(el("p","Limites estimados. Registre as compras não pagas como pendentes e utilize a data de vencimento.","muted"));
 }
 
-try{
-const buffer=await selected.arrayBuffer();
+function fInstallments(c){
+const card=fCard("Nova compra parcelada");
+const form=el("form");
+const title=fField(form,"Descrição","text","");
+title.required=true;
+const total=fAmount(form,"Valor total","");
+const count=fField(form,"Quantidade de parcelas","number",2);
+count.min="2";count.max="60";count.step="1";count.required=true;
+const date=fField(form,"Primeiro vencimento","date",dateKey());
+date.required=true;
+const group=fSelect(form,"Categoria",expenseGroups,"Compras");
+const label=el("label","Cartão");
+const select=fCardSelect();
+label.append(select);
+form.append(label);
 
-let text=new TextDecoder("utf-8").decode(buffer);
+const estimate=el("p","Informe o valor da compra.","muted");
+form.append(estimate);
+const update=()=>{estimate.textContent="Parcela aproximada: "+money(Number(total.value||0)/Math.max(Number(count.value||1),1))};
+total.oninput=update;
+count.oninput=update;
 
-if(text.includes("\uFFFD")){
-text=new TextDecoder("windows-1252").decode(buffer);
-}
+fSubmit(form,"Gerar parcelas",async()=>{
+const n=Number(count.value);
+const cents=Math.round(Number(total.value)*100);
+if(!title.value.trim()||!Number.isInteger(n)||n<2||n>60||cents<n)return alert("Preencha valores válidos.");
+const base=Math.floor(cents/n);
+const remainder=cents%n;
+const batch=crypto.randomUUID();
 
-const isOFX=selected.name.toLowerCase().endsWith(".ofx");
-
-const parsed=isOFX
-?parseFinanceOFX(text)
-:parseFinanceCSV(text);
-
-if(!parsed.items.length){
-throw new Error("Nenhum lançamento válido encontrado.");
-}
-
-if(parsed.items.length>2000){
-throw new Error("Importe extratos com até 2.000 lançamentos por vez.");
-}
-
-const items=parsed.items;
-
-preview.append(
-el("h2","Revisão da importação"),
-el("p",items.length+" lançamentos encontrados."),
-el("small",parsed.ignored+" linhas ignoradas.")
-);
-
-const selections=[];
-
-for(const item of items){
-const line=el("div",undefined,"entry");
-
-const check=el("input");
-check.type="checkbox";
-check.checked=true;
-check.style.width="22px";
-
-const type=el("select");
-
-for(const name of ["Receita","Despesa"]){
-const option=el("option",name);
-option.value=name;
-type.append(option);
-}
-
-type.value=item.category;
-
-line.append(
-check,
-el("strong",item.title),
-el("p",financeDate(item.date)+" • "+money(item.value)),
-type
-);
-
-preview.append(line);
-selections.push({item,check,type});
-}
-
-const importButton=btn("Confirmar importação",async()=>{
-if(busy)return;
-
-const account=source.value.trim();
-
-if(!account){
-alert("Informe o banco ou a conta.");
-return;
-}
-
-const existing=list("finance");
-
-const fingerprints=new Set(
-existing.filter(r=>r.source===account)
-.map(financeFingerprint)
-);
-
-const ids=new Set(
-existing.filter(r=>r.source===account&&r.externalId)
-.map(r=>r.externalId)
-);
-
-const additions=[];
-let duplicates=0;
-
-for(const entry of selections){
-if(!entry.check.checked)continue;
-
-const r={
-...entry.item,
-category:entry.type.value,
-source:account
-};
-
-const fingerprint=financeFingerprint(r);
-
-if(r.externalId?ids.has(r.externalId):fingerprints.has(fingerprint)){
-duplicates++;
-continue;
-}
-
-if(r.externalId)ids.add(r.externalId);
-fingerprints.add(fingerprint);
-
-additions.push({
-...r,
-id:crypto.randomUUID(),
-group:"Outros",
-payment:"Outros",
+const additions=Array.from({length:n},(_,i)=>({
+id:crypto.randomUUID(),batch,
+title:title.value.trim()+" ("+(i+1)+"/"+n+")",
+category:"Despesa",
+group:group.value,
+date:fParcelDate(date.value,i),
+value:(base+(i<remainder?1:0))/100,
+payment:select.value?"Crédito":"Outros",
+cardId:select.value,
 frequency:"Variável",
-paid:true,
-done:true,
-notes:"Importado de extrato bancário"
-});
-}
+paid:false,done:false,
+installment:i+1,installments:n,
+notes:"Compra parcelada"
+}));
 
-if(!additions.length){
-alert("Nenhum lançamento novo. Duplicados: "+duplicates);
-return;
-}
-
-if(!confirm("Importar "+additions.length+" lançamentos? Duplicados ignorados: "+duplicates))return;
-
-importButton.disabled=true;
-
-if(await save("finance",[...existing,...additions])){
-financeMonth=additions[0].date.slice(0,7);
-alert(additions.length+" lançamentos importados.");
-render();
-}else{
-importButton.disabled=false;
+if(confirm("Criar "+n+" parcelas no total de "+money(cents/100)+"?")){
+if(await save("finance",[...list("finance"),...additions]))render();
 }
 });
+card.append(form);
+c.append(card);
 
-preview.append(importButton);
-
-}catch(error){
-preview.append(el("p",error.message));
+const history=fCard("Compras parceladas");
+const groups=new Map();
+for(const r of list("finance").filter(x=>x.batch)){
+if(!groups.has(r.batch))groups.set(r.batch,[]);
+groups.get(r.batch).push(r);
 }
-};
 
-return card;
+if(!groups.size)history.append(el("p","Nenhuma compra parcelada.","muted"));
+
+for(const [batch,items] of groups){
+const entry=el("div",undefined,"entry");
+const paid=items.filter(x=>x.paid!==false).length;
+entry.append(
+el("strong",items[0].title.replace(/ \(\d+\/\d+\)$/,"")),
+el("p","Total: "+money(fSum(items))),
+el("p","Parcelas realizadas: "+paid+"/"+items.length),
+progress(paid/items.length*100),
+el("p","Restante: "+money(fSum(items.filter(x=>x.paid===false))))
+);
+entry.append(
+btn("Ver lançamentos",()=>{
+financeMonth=(items.find(x=>x.paid===false)||items[0]).date.slice(0,7);
+fGo("Lançamentos");
+},"secondary"),
+btn("Excluir parcelas pendentes",async()=>{
+if(confirm("Excluir somente as parcelas pendentes?")){
+if(await save("finance",list("finance").filter(x=>x.batch!==batch||x.paid!==false)))render();
 }
+},"danger")
+);
+history.append(entry);
+}
+c.append(history);
+}
+
+function fReserve(c){
+const balance=fReserveBalance();
+const goal=Number(list("finance_reserve_goal")[0]?.value||0);
+const g=el("div",undefined,"grid");
+g.append(metric("Reserva atual",money(balance),"#55d6a0"),metric("Meta",money(goal),"#b59afa"));
+c.append(g);
+
+const target=fCard("Minha meta financeira");
+target.append(progress(goal?balance/goal*100:0));
+const goalForm=el("form");
+const input=fAmount(goalForm,"Meta em R$",goal||"");
+fSubmit(goalForm,"Salvar meta",async()=>{
+if(await save("finance_reserve_goal",[{value:fNumber(input.value)}]))render();
+});
+target.append(goalForm);
+c.append(target);
+
+const card=fCard("Movimentar reserva");
+const form=el("form");
+const type=fSelect(form,"Tipo",["Aporte","Resgate"],"Aporte");
+const value=fAmount(form,"Valor","");
+const date=fField(form,"Data","date",dateKey());
+date.required=true;
+const title=fField(form,"Descrição","text","");
+title.required=true;
+
+fSubmit(form,"Registrar",async()=>{
+if(!title.value.trim())return;
+if(type.value==="Resgate"&&Number(value.value)>fReserveBalance())return alert("Resgate superior à reserva.");
+const r={id:crypto.randomUUID(),type:type.value,title:title.value.trim(),value:fNumber(value.value),date:date.value};
+if(await save("finance_reserve",[...list("finance_reserve"),r]))render();
+});
+card.a
