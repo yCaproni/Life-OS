@@ -1355,12 +1355,106 @@ await start();
 <script src="./finance-credit-integration.js?v=220"></script>
 <script src="./finance-invoice-rules.js?v=220"></script>
 
+<script src="./finance-accounts.js?v=210"></script>
+<script src="./finance-accounts-link.js?v=210"></script>
+
+<script src="./finance-invoices.js?v=220"></script>
+<script src="./finance-credit-integration.js?v=220"></script>
+<script src="./finance-invoice-rules.js?v=220"></script>
+
+<script src="./finance-debts.js?v=221"></script>
+
 <script src="./finance-app.js?v=210"></script>
 
 <script>
-document.querySelectorAll("header small")[1].textContent="Versão 2.2";
+
+financeNavigation.splice(6,0,[
+"Dívidas e financiamentos",
+"Dívidas",
+"▥"
+]);
+
+const debtOriginalPage=financeNewPage;
+
+financeNewPage=function(){
+
+if(financeTab==="Dívidas"){
+
+const c=$("content");
+
+c.append(
+el("h1","Dívidas e financiamentos"),
+el("p",
+"Acompanhe seus compromissos e planeje sua quitação.",
+"muted")
+);
+
+const period=fCard("Período");
+
+const month=fField(
+period,
+"Mês de referência",
+"month",
+financeMonth
+);
+
+month.onchange=()=>{
+
+if(busy||!month.value)return;
+
+financeMonth=month.value;
+
+render();
+
+};
+
+c.append(period);
+
+if(typeof dtPage!=="function"){
+
+throw Error(
+"O módulo de dívidas não foi carregado."
+);
+
+}
+
+dtPage(c);
+
+return;
+
+}
+
+debtOriginalPage();
+
+};
+
+const debtOriginalMenu=financeMenu;
+
+financeMenu=function(){
+
+debtOriginalMenu();
+
+const footer=$("sidebar").lastElementChild;
+
+if(footer){
+
+footer.textContent="LIFE OS Finance • 2.2.1";
+
+}
+
+};
+
+document.querySelectorAll("header small")[1]
+.textContent="Versão 2.2.1";
+
+if(ready){
+
+render();
+
+}
+
 </script>
 
-<!-- FIM DO LIFE OS FINANCE 2.2 -->
+<!-- FIM DO LIFE OS FINANCE 2.2.1 -->
 </body>
 </html>
