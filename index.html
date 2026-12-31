@@ -8,7 +8,7 @@
 <title>LIFE OS</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#121017);--ink:light-dark(#1d1730,#f4f1fa);--mut:light-dark(#655e78,#a49db4);--line:light-dark(#ebe7f3,#2b2737);--soft:light-dark(#f6f3fb,#1c1925);--ico:light-dark(#ece6fb,#282334);--roxo:light-dark(#5b3fb8,#c9b6ff);--no:#1d1730;
---lil:#c9b6ff;--yel:#ffe08a;--cor:#ffb3a3;--min:#a9e5c5;--s1:light-dark(#6f56c9,#8d76e0);--s2:light-dark(#a48ff0,#b7a3fa);--s3:light-dark(#d6caff,#e2d9ff);--act:light-dark(#1d1730,#f4f1fa);--on:light-dark(#fff,#121017);--bad:light-dark(#b3261e,#ff9a83)}
+--lil:#c9b6ff;--yel:#ffe08a;--cor:#ffb3a3;--min:#a9e5c5;--s1:light-dark(#6f56c9,#8d76e0);--s2:light-dark(#a48ff0,#b7a3fa);--s3:light-dark(#d6caff,#e2d9ff);--act:light-dark(#1d1730,#f4f1fa);--on:light-dark(#fff,#121017);--bad:light-dark(#b3261e,#ff9a83);--ok:light-dark(#17693f,#a9e5c5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
@@ -25,7 +25,7 @@ label{display:block;font-size:14px;font-weight:600}label+input:not([type=range])
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 </head><body>
-<!-- LIFE OS 5.0 -->
+<!-- LIFE OS 5.1 -->
 <style>
 #login{max-width:420px;margin:auto;padding:max(8vh,24px) 20px}#login .cap{background:var(--lil);color:var(--no);border-radius:22px;padding:28px 24px;margin-bottom:22px}#login h1{font-size:34px;font-weight:800;line-height:1.05}#login form{display:grid;gap:12px}#lm:empty,#nm:empty{display:none}#lm,#nm{background:var(--yel);color:var(--no);border-radius:12px;padding:10px 14px}
 .lk{background:none;text-decoration:underline;font-weight:600}
@@ -123,7 +123,7 @@ dialog form{display:grid;gap:10px}#v{font-size:36px;font-weight:800;min-height:6
 
 <dialog id="dk" aria-labelledby="kh"><div class="row"><h2 id="kh">Seus cartões</h2><button type="button" data-fc>Fechar</button></div><p class="m" style="margin:6px 0 12px">Compras a partir do dia do fechamento já vão para a próxima fatura. O app faz isso sozinho.</p><div id="kl"></div><form class="f" id="fk"><div class="c2"><label for="kn">Novo cartão</label><input id="kn" placeholder="Ex.: Nubank" autocomplete="off" required></div><div class="c2 d2"><div><label for="kd">Dia que fecha</label><input id="kd" type="number" inputmode="numeric" min="1" max="31" placeholder="Ex.: 17" required></div><div><label for="kv">Dia que vence</label><input id="kv" type="number" inputmode="numeric" min="1" max="31" placeholder="Ex.: 24" required></div></div><p class="c2 m" id="kx" style="margin:0"></p><button class="go">Adicionar cartão</button></form></dialog>
 <dialog id="da" aria-labelledby="ah"><div class="row"><h2 id="ah">Ajustes</h2><button type="button" data-fc>Fechar</button></div>
-<p class="m" style="margin-top:6px"><span id="am"></span><br><span id="as"></span><br>Versão 5.0</p>
+<p class="m" style="margin-top:6px"><span id="am"></span><br><span id="as"></span><br>Versão 5.1</p>
 <h3 style="font-size:16px;margin-top:18px">Backup</h3><p class="m">Baixe uma cópia de vez em quando e guarde em lugar seguro. O arquivo mostra seus dados para quem abrir.</p><button class="go wd" id="bx">Baixar backup</button>
 <label for="ba" style="margin-top:16px">Restaurar um backup</label><input id="ba" type="file" accept=".json,application/json" style="padding:10px"><div id="bc" hidden><p style="margin-top:10px" id="bt"></p><button class="wd" id="br" style="background:var(--cor);color:var(--no)">Trocar tudo por este backup</button></div>
 <button class="wd" id="sai" style="margin-top:26px">Sair da conta</button></dialog>
@@ -234,9 +234,9 @@ function draw(){
  $('livre').textContent=R(Math.abs(k.livre));$('pb').style.width=Math.min(1,pct)*100+'%';
  $('gasto').textContent='Gastou '+R(k.gasto)+' de '+R(k.lim)+(pct>=.8&&!neg?'. Já passou de 80%.':'');
  $('dia').textContent=left&&!neg?R(Math.floor(k.livre/left*100)/100)+' por dia'+(jn.ate?', na fatura que fecha em '+dm(jn.ate):mes===now?', até o fim do mês':''):'';
- const T=[['Contas fixas',k.fix,'--s1'],['Parcelas',k.par,'--s2'],[neg?'Gastos do dia a dia':'Limite do dia a dia',k.dia,'--s3'],['Sobra para guardar',Math.max(0,k.guardar),'--min']];
+ const T=[['Contas fixas',k.fix,'--s1'],['Parcelas',k.par,'--s2'],[neg?'Gastos do dia a dia':'Limite do dia a dia',k.dia,'--s3'],['Sobra para guardar',Math.max(0,k.guardar),'--ok']];
  $('fx').innerHTML=T.map(x=>`<i style="flex:${x[1]} 1 0;background:var(${x[2]})"></i>`).join('');
- $('conta').innerHTML=`<div class="row" style="--k:var(--ink)"><span>Você recebe</span><b>${R(k.rec)}</b></div>`+T.map((x,i)=>i===3&&k.guardar<0?`<div class="row" style="--k:var(--bad);color:var(--bad)"><span>Falta para fechar o mês</span><b>${R(-k.guardar)}</b></div>`:`<div class="row" style="--k:var(${x[2]})"><span>${x[0]}</span><b>${R(x[1])}</b></div>`).join('');
+ $('conta').innerHTML=`<div class="row" style="--k:var(--ink)"><span>Você recebe</span><b>${R(k.rec)}</b></div>`+T.map((x,i)=>i===3&&k.guardar<0?`<div class="row" style="--k:var(--bad);color:var(--bad)"><span>Você vai gastar a mais do que recebe</span><b>${R(-k.guardar)}</b></div>`:i===3&&k.guardar>0?`<div class="row" style="--k:var(--ok);color:var(--ok);font-weight:600"><span>Vai te sobrar no final do mês</span><b>${R(k.guardar)}</b></div>${k.livre>0?`<p class="m">Contando que você use todo o seu limite. Se gastar menos, sobra mais.</p>`:''}`:`<div class="row" style="--k:var(${x[2]})"><span>${x[0]}</span><b>${R(x[1])}</b></div>`).join('');
  if(document.activeElement!==$('lim'))$('lim').value=br(k.lim);$('limr').value=k.lim;$('limt').textContent=!k.rec?'Preencha quanto você recebe para ver quanto sobra.':k.guardar<0?'Suas despesas passam do que você recebe. Baixe o limite ou reveja as contas.':'Vale de '+low(mes)+' em diante. Gastar menos aumenta o que sobra para guardar.';
  banco();const RC=rendas(mes),fr=RC.filter(x=>!caiu(x,mes));$('rb').hidden=!RC.length;$('rt').textContent=R(sum(fr,x=>val(x,mes)));$('recs').innerHTML=RC.map(x=>`<label class="ck"><input type="checkbox" data-rc="${E(x.id)}" ${caiu(x,mes)?'checked':''}><span>${E(x.n)}${x.d?`<br><small>Cai dia ${+x.d}</small>`:''}</span><b>${R(val(x,mes))}</b></label>`).join('');
  const L=contasDe(mes),ok=x=>pg(x,mes);$('cth').textContent='Contas de '+low(mes);
@@ -271,7 +271,7 @@ document.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>b.closest('dialo
 /* gasto */
 $('qt').innerHTML=Array.from({length:24},(_,i)=>`<option value="${i+1}">${i?i+1+'x':'À vista'}</option>`).join('');seg('cs','Tipo','c',C.map(c=>[c,c]));
 function aviso(){const p=got('p'),card=!!kd(p);$('sc').hidden=p!=='novo';if(p==='novo'){$('qb').hidden=true;$('av').hidden=true;return}$('av').hidden=false;$('qb').hidden=!card||!!edit;const q=$('qb').hidden?1:+$('qt').value;$('vl').textContent=q>1?'Valor total da compra':'Quanto?';if(!$('dd').value)return;const m=mesDe($('dd').value,p),v=num($('v').value)||0,k=calc(m),o=edit?S.g.find(x=>x.id===edit):null;let t=card?'Entra na fatura de '+ma(m)+(kd(p).ve?', que vence em '+dm(vence(kd(p),m)):'')+'. ':'Conta em '+ma(m)+'. ',ru=false;
- if(q>1){const g=r2(k.guardar-Math.ceil(v*100/q)/100);if(v){t=q+'x de '+R(r2(v/q))+', até '+ma(m+q-1)+'. Não usa o limite do dia a dia; ';ru=g<0;t+=ru?'mas faltariam '+R(-g)+' para fechar '+low(m)+'.':'a sobra de '+low(m)+' cai para '+R(g)+'.'}}
+ if(q>1){const g=r2(k.guardar-Math.ceil(v*100/q)/100);if(v){t=q+'x de '+R(r2(v/q))+', até '+ma(m+q-1)+'. Não usa o limite do dia a dia; ';ru=g<0;t+=ru?'mas em '+low(m)+' você gastaria '+R(-g)+' a mais do que recebe.':'a sobra de '+low(m)+' cai para '+R(g)+'.'}}
  else if(v){const l=r2(k.livre+(o&&o.m===m?o.v:0)-v);ru=l<0;t+=ru?'Você passaria '+R(-l)+' do limite.':'Depois dessa compra, sobram '+R(l)+'.'}$('av').textContent=t;$('av').className=ru?'ru':''}
 const ps=x=>seg('ps','Pagou como?','p',[...(S.cards.length?S.cards.map(c=>[c.id,S.cards.length>1?'Crédito '+c.n:'Crédito']):[['novo','Crédito']]),['pix',x?.p==='devo'?'Devo a alguém':'Pix ou débito']]);
 function abre(x){edit=x?.id||null;tocou=!!x;ps(x);$('sc').hidden=true;$('dx').hidden=!x;$('dh').textContent=x?'Editar gasto':'Novo gasto';$('v').value=x?br(x.v):'';$('d').value=x?.n||'';$('dd').value=x?.dt||(x?ano(x.m)+'-'+String(x.m%12+1).padStart(2,'0')+'-01':hoje());$('qt').value='1';let ul='';try{ul=localStorage.getItem(K+'-p')||''}catch(e){}pick('p',x?(x.p==='devo'?'pix':x.p):kd(ul)?ul:'');pick('c',x?.c||'Comida');aviso();$('dlg').showModal();$('v').focus()}
