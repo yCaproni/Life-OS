@@ -1455,6 +1455,600 @@ render();
 
 </script>
 
-<!-- FIM DO LIFE OS FINANCE 2.2.1 -->
+<script src="./finance-forecast.js?v=230"></script>
+<script src="./finance-forecast-rules.js?v=230"></script>
+
+<script>
+
+financeNavigation.splice(1,0,[
+"Planejamento financeiro",
+"Planejamento",
+"◈"
+]);
+
+function fcDashboard(c){
+
+const box=fCard("Até o próximo salário");
+
+box.style.borderTop="4px solid #b59afa";
+
+if(typeof fcCalculate!=="function"){
+
+box.append(el("p",
+"O planejamento financeiro não foi carregado."
+));
+
+c.append(box);
+return;
+
+}
+
+const p=fcCalculate();
+
+if(!acAccounts().length){
+
+box.append(
+el("p","Cadastre suas contas para começar."),
+btn("Cadastrar contas",()=>{
+financeNavigate("Contas");
+})
+);
+
+c.append(box);
+return;
+
+}
+
+if(!p.valid){
+
+box.append(
+el("p",
+"Configure a data do próximo salário e sua margem de segurança."
+),
+btn("Configurar planejamento",()=>{
+financeNavigate("Planejamento");
+})
+);
+
+c.append(box);
+return;
+
+}
+
+const grid=el("div",undefined,"grid");
+
+grid.append(
+
+metric(
+"Disponível para gastos adicionais",
+money(Math.max(0,p.available)),
+p.available<0?"#f47e91":"#55d6a0"
+),
+
+metric(
+"Limite diário adicional",
+money(p.daily),
+"#b59afa"
+),
+
+metric(
+"Dias até o salário",
+String(p.days),
+"#69a8f5"
+),
+
+metric(
+"Benefícios disponíveis",
+money(p.benefits),
+"#f4ce70"
+)
+
+);
+
+box.append(grid);
+
+if(p.available<0){
+
+const warning=el("p",
+"Déficit previsto: "+
+money(Math.abs(p.available))
+);
+
+warning.style.color="#f47e91";
+
+box.append(warning);
+
+}
+
+box.append(
+
+el("p",
+"Próximo salário: "+dateBR(p.nextSalary)
+),
+
+el("small",
+"Estimativa baseada nos saldos e compromissos cadastrados. Não representa garantia de dinheiro livre."
+)
+
+);
+
+const actions=el("div",undefined,"actions");
+
+actions.style.marginTop="12px";
+
+actions.append(
+
+btn("Ver planejamento completo",()=>{
+financeNavigate("Planejamento");
+}),
+
+btn("Simular compra",()=>{
+financeNavigate("Simulador");
+},"secondary")
+
+);
+
+box.append(actions);
+
+c.append(box);
+
+}
+
+const fcPreviousNewPage=financeNewPage;
+
+financeNewPage=function(){
+
+const c=$("content");
+
+if(financeTab==="Planejamento"){
+
+c.append(
+
+el("h1","Planejamento financeiro"),
+
+el("p",
+"Organize seu dinheiro hoje e antecipe os próximos meses.",
+"muted")
+
+);
+
+const period=fCard("Período de referência");
+
+const month=fField(
+period,
+"Mês",
+"month",
+financeMonth
+);
+
+month.onchange=()=>{
+
+if(busy||!month.value)return;
+
+financeMonth=month.value;
+
+render();
+
+};
+
+c.append(period);
+
+if(typeof fcPage!=="function"){
+
+throw Error(
+"O módulo de planejamento não foi carregado."
+);
+
+}
+
+fcPage(c);
+
+return;
+
+}
+
+fcPreviousNewPage();
+
+if(financeTab==="Visão geral"){
+
+const wrapper=el("div");
+
+fcDashboard(wrapper);
+
+const subtitle=c.querySelector("h1 + p");
+
+if(subtitle){
+
+subtitle.after(wrapper);
+
+}else{
+
+c.prepend(wrapper);
+
+}
+
+}
+
+};
+
+const fcPreviousMenu=financeMenu;
+
+financeMenu=function(){
+
+fcPreviousMenu();
+
+const footer=$("sidebar").lastElementChild;
+
+if(footer){
+
+footer.textContent=
+"LIFE OS Finance • 2.3";
+
+}
+
+};
+
+financeMobileMenu=function(){
+
+const nav=$("nav");
+
+nav.replaceChildren();
+
+const items=[
+
+["Visão geral","⌂","Início"],
+
+["Contas","▣","Contas"],
+
+["Lançamentos","⇄","Registros"],
+
+["Planejamento","◈","Planejar"],
+
+["Menu","☰","Mais"]
+
+];
+
+for(const item of items){
+
+const b=btn("",()=>{
+financeNavigate(item[0]);
+});
+
+b.append(
+
+el("span",item[1]),
+
+el("div",item[2])
+
+);
+
+if(financeTab===item[0]){
+
+b.classList.add("active");
+
+}
+
+nav.append(b);
+
+}
+
+};
+
+const fcVersionLabels=
+document.querySelectorAll("header small");
+
+if(fcVersionLabels[1]){
+
+fcVersionLabels[1].textContent=
+"Versão 2.3";
+
+}
+
+if(ready){
+
+render();
+
+}
+
+</script>
+
+<script src="./finance-forecast.js?v=230"></script>
+<script src="./finance-forecast-rules.js?v=230"></script>
+
+<script>
+
+financeNavigation.splice(1,0,[
+"Planejamento financeiro",
+"Planejamento",
+"◈"
+]);
+
+function fcDashboard(c){
+
+const box=fCard("Até o próximo salário");
+
+box.style.borderTop="4px solid #b59afa";
+
+if(typeof fcCalculate!=="function"){
+
+box.append(el("p",
+"O planejamento financeiro não foi carregado."
+));
+
+c.append(box);
+return;
+
+}
+
+const p=fcCalculate();
+
+if(!acAccounts().length){
+
+box.append(
+el("p","Cadastre suas contas para começar."),
+btn("Cadastrar contas",()=>{
+financeNavigate("Contas");
+})
+);
+
+c.append(box);
+return;
+
+}
+
+if(!p.valid){
+
+box.append(
+el("p",
+"Configure a data do próximo salário e sua margem de segurança."
+),
+btn("Configurar planejamento",()=>{
+financeNavigate("Planejamento");
+})
+);
+
+c.append(box);
+return;
+
+}
+
+const grid=el("div",undefined,"grid");
+
+grid.append(
+
+metric(
+"Disponível para gastos adicionais",
+money(Math.max(0,p.available)),
+p.available<0?"#f47e91":"#55d6a0"
+),
+
+metric(
+"Limite diário adicional",
+money(p.daily),
+"#b59afa"
+),
+
+metric(
+"Dias até o salário",
+String(p.days),
+"#69a8f5"
+),
+
+metric(
+"Benefícios disponíveis",
+money(p.benefits),
+"#f4ce70"
+)
+
+);
+
+box.append(grid);
+
+if(p.available<0){
+
+const warning=el("p",
+"Déficit previsto: "+
+money(Math.abs(p.available))
+);
+
+warning.style.color="#f47e91";
+
+box.append(warning);
+
+}
+
+box.append(
+
+el("p",
+"Próximo salário: "+dateBR(p.nextSalary)
+),
+
+el("small",
+"Estimativa baseada nos saldos e compromissos cadastrados. Não representa garantia de dinheiro livre."
+)
+
+);
+
+const actions=el("div",undefined,"actions");
+
+actions.style.marginTop="12px";
+
+actions.append(
+
+btn("Ver planejamento completo",()=>{
+financeNavigate("Planejamento");
+}),
+
+btn("Simular compra",()=>{
+financeNavigate("Simulador");
+},"secondary")
+
+);
+
+box.append(actions);
+
+c.append(box);
+
+}
+
+const fcPreviousNewPage=financeNewPage;
+
+financeNewPage=function(){
+
+const c=$("content");
+
+if(financeTab==="Planejamento"){
+
+c.append(
+
+el("h1","Planejamento financeiro"),
+
+el("p",
+"Organize seu dinheiro hoje e antecipe os próximos meses.",
+"muted")
+
+);
+
+const period=fCard("Período de referência");
+
+const month=fField(
+period,
+"Mês",
+"month",
+financeMonth
+);
+
+month.onchange=()=>{
+
+if(busy||!month.value)return;
+
+financeMonth=month.value;
+
+render();
+
+};
+
+c.append(period);
+
+if(typeof fcPage!=="function"){
+
+throw Error(
+"O módulo de planejamento não foi carregado."
+);
+
+}
+
+fcPage(c);
+
+return;
+
+}
+
+fcPreviousNewPage();
+
+if(financeTab==="Visão geral"){
+
+const wrapper=el("div");
+
+fcDashboard(wrapper);
+
+const subtitle=c.querySelector("h1 + p");
+
+if(subtitle){
+
+subtitle.after(wrapper);
+
+}else{
+
+c.prepend(wrapper);
+
+}
+
+}
+
+};
+
+const fcPreviousMenu=financeMenu;
+
+financeMenu=function(){
+
+fcPreviousMenu();
+
+const footer=$("sidebar").lastElementChild;
+
+if(footer){
+
+footer.textContent=
+"LIFE OS Finance • 2.3";
+
+}
+
+};
+
+financeMobileMenu=function(){
+
+const nav=$("nav");
+
+nav.replaceChildren();
+
+const items=[
+
+["Visão geral","⌂","Início"],
+
+["Contas","▣","Contas"],
+
+["Lançamentos","⇄","Registros"],
+
+["Planejamento","◈","Planejar"],
+
+["Menu","☰","Mais"]
+
+];
+
+for(const item of items){
+
+const b=btn("",()=>{
+financeNavigate(item[0]);
+});
+
+b.append(
+
+el("span",item[1]),
+
+el("div",item[2])
+
+);
+
+if(financeTab===item[0]){
+
+b.classList.add("active");
+
+}
+
+nav.append(b);
+
+}
+
+};
+
+const fcVersionLabels=
+document.querySelectorAll("header small");
+
+if(fcVersionLabels[1]){
+
+fcVersionLabels[1].textContent=
+"Versão 2.3";
+
+}
+
+if(ready){
+
+render();
+
+}
+
+</script>
+
+<!-- FIM DO LIFE OS FINANCE 2.3 -->
 </body>
 </html>
